@@ -13,6 +13,8 @@
 | Build debug APK | `./gradlew :app:assembleDebug` | Requires Android SDK, `compileSdk = 37` |
 | Build release APK | `./gradlew :app:assembleRelease` | Signs with `keystore.properties` / env vars / debug fallback |
 | Full clean build | `./gradlew clean :core:test :app:assembleDebug` | |
+| Next version preview | `bash tools/next_version.sh` | Computes next version & versionCode from Conventional Commits |
+| Script tests | `bash tools/tests/test_next_version.sh` | Unit tests for version computation |
 | Regenerate prompts | `python3 tools/generate_default_prompts.py` | Then `git diff --stat` must show zero diff |
 | Contrast audit | `python3 tools/contrast_audit.py` | Checks design system WCAG contrast ratios |
 
@@ -99,7 +101,7 @@ AGP 9.4.1 (built-in Kotlin — no `kotlin-android` plugin), Kotlin 2.4.21, Compo
 
 ## CI
 
-Tag push (`v*`) or manual dispatch → JDK 17 → `:core:test` → `:app:assembleRelease` → GitHub Release with APK. Signing via `KEYSTORE_BASE64` secret; debug keystore fallback.
+Push to `main` (or tag `v*` / manual dispatch) → `tools/next_version.sh` computes version and `versionCode` from Conventional Commits → JDK 17 → `:core:test` → `:app:assembleRelease` → GitHub Release with APK. Releases can use curated `CHANGELOG.md` notes or fall back to auto-generated commit notes. Signing via `KEYSTORE_BASE64` secret; debug keystore fallback.
 
 ## Boundaries
 

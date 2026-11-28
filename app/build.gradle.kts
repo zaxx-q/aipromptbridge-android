@@ -14,12 +14,21 @@ android {
     namespace = "com.aipromptbridge"
     compileSdk = 37
 
+    val appVersionName: String = providers.environmentVariable("VERSION_NAME")
+        .orElse(providers.gradleProperty("versionName"))
+        .getOrElse("0.2.0")
+
+    val appVersionCode: Int = providers.environmentVariable("VERSION_CODE")
+        .orElse(providers.gradleProperty("versionCode"))
+        .map { it.toInt() }
+        .getOrElse(3)
+
     defaultConfig {
         applicationId = "com.aipromptbridge"
         minSdk = 30   // Android 11: simplifies WindowMetrics + MediaProjection code paths
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {

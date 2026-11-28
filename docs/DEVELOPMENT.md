@@ -113,6 +113,18 @@ By default, release builds (`./gradlew :app:assembleRelease`) automatically sign
 - **Production release keys**: Supply signing credentials via `keystore.properties` in the project root or environment variables (`KEYSTORE_FILE`/`KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`). In GitHub Actions, configure secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
 - **Fallback**: If no custom release keystore is provided, Gradle signs the release APK using the standard debug keystore. This guarantees that all release artifacts are validly signed and installable on Android devices without `INSTALL_FAILED_NO_CERTIFICATES`.
 
+### Automated Versioning & Releases
+Releases are automated via Conventional Commits and Git tags (patterned after `arCade`):
+- `tools/next_version.sh` inspects commits since the previous release tag:
+  - `feat!:` or `BREAKING CHANGE:` → major bump
+  - `feat:` → minor bump
+  - others (`fix:`, `chore:`, `docs:`) → patch bump
+  - `[skip release]` → skips release
+- Computes `versionCode` monotonically from commit count (`git rev-list --count HEAD`).
+- CI passes `VERSION_NAME` and `VERSION_CODE` into `./gradlew :app:assembleRelease`.
+- Releases automatically use curated `CHANGELOG.md` sections when available, or generate notes directly from Conventional Commits.
+- Preview next version locally: `bash tools/next_version.sh` (tests: `bash tools/tests/test_next_version.sh`).
+
 ---
 
 ## 5. Future Work / Stretch Enhancements

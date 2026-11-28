@@ -2,14 +2,28 @@ name: Release APK
 
 on:
   push:
+    branches: [main]
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
+      bump:
+        description: "Version bump (auto = decide from commit messages)"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
       tag_name:
-        description: "Release tag (e.g. v0.1.0)"
+        description: "Explicit release tag (optional, e.g. v0.2.0)"
         required: false
         default: ""
+      dry_run:
+        description: "Build APK and release notes but do not publish release"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -24,23 +38,69 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Determine Version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+          TAG_INPUT: ${{ inputs.tag_name || '' }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            CODE=$(git rev-list --count HEAD)
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "reason=" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "version_code=${CODE}" >> "$GITHUB_OUTPUT"
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "previous_tag=none" >> "$GITHUB_OUTPUT"
+            echo "Using push tag: ${TAG} (version ${VERSION}, versionCode ${CODE})"
+          elif [[ -n "${TAG_INPUT}" ]]; then
+            TAG="${TAG_INPUT}"
+            VERSION="${TAG#v}"
+            CODE=$(git rev-list --count HEAD)
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "reason=" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "version_code=${CODE}" >> "$GITHUB_OUTPUT"
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "previous_tag=none" >> "$GITHUB_OUTPUT"
+            echo "Using explicit tag input: ${TAG} (version ${VERSION}, versionCode ${CODE})"
+          else
+            bash tools/next_version.sh --bump "$BUMP" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip Notification
+        if: steps.version.outputs.skip == 'true'
+        run: |
+          echo "Skipping release: ${{ steps.version.outputs.reason }}"
+          echo "### Release skipped: ${{ steps.version.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Set up JDK 17
+        if: steps.version.outputs.skip != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
           java-version: "17"
 
       - name: Setup Gradle
+        if: steps.version.outputs.skip != 'true'
         uses: gradle/actions/setup-gradle@v4
 
       - name: Make Gradlew Executable
+        if: steps.version.outputs.skip != 'true'
         run: chmod +x gradlew
 
       - name: Run Core Unit Tests
+        if: steps.version.outputs.skip != 'true'
         run: ./gradlew :core:test --stacktrace
 
       - name: Build Release APK
+        if: steps.version.outputs.skip != 'true'
         env:
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -61,24 +121,11 @@ jobs:
           fi
           ./gradlew :app:assembleRelease --stacktrace
 
-      - name: Determine Tag and Version
-        id: vars
-        run: |
-          set -euo pipefail
-          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          elif [[ -n "${{ inputs.tag_name }}" ]]; then
-            TAG="${{ inputs.tag_name }}"
-          else
-            TAG="v$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*versionName = "([^"]+)".*/\1/')"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Using release tag: ${TAG}"
-
       - name: Prepare APK Artifacts
+        if: steps.version.outputs.skip != 'true'
         run: |
           mkdir -p release-artifacts
-          TAG="${{ steps.vars.outputs.tag }}"
+          TAG="${{ steps.version.outputs.tag }}"
           # Locate signed APK (exclude any unsigned APKs)
           APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" ! -name "*-unsigned.apk" | head -n 1)
           if [[ -z "${APK_PATH}" ]]; then
@@ -91,27 +138,70 @@ jobs:
           ls -lh release-artifacts/
 
       - name: Prepare Release Notes
+        if: steps.version.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          PREV_TAG: ${{ steps.version.outputs.previous_tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.vars.outputs.tag }}"
-          python3 tools/extract_changelog_section.py \
-            --changelog CHANGELOG.md \
-            --version "${TAG}" \
-            --output release_body.md
+          notes_file="release_body.md"
+
+          # 1. Try extracting curated section from CHANGELOG.md if present
+          if [ -f CHANGELOG.md ]; then
+            python3 tools/extract_changelog_section.py \
+              --changelog CHANGELOG.md \
+              --version "${TAG}" \
+              --output "${notes_file}" || true
+          fi
+
+          # 2. Fall back to GitHub auto-generated notes or git commit log if CHANGELOG has no section
+          if [ ! -s "${notes_file}" ] || grep -Eq "^Release (v)?[0-9]" "${notes_file}"; then
+            echo "No curated CHANGELOG entry for ${TAG}; generating notes from git history..."
+            api_notes="$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+              -f tag_name="${TAG}" \
+              -f target_commitish="${GITHUB_SHA}" \
+              ${PREV_TAG:+ -f previous_tag_name="${PREV_TAG}"} 2>/dev/null | jq -r '.body // empty' || true)"
+
+            if printf '%s' "${api_notes}" | grep -q "## What's Changed"; then
+              printf '%s\n' "${api_notes}" > "${notes_file}"
+            else
+              range="${GITHUB_SHA}"
+              if [ -n "${PREV_TAG:-}" ] && [ "${PREV_TAG}" != "none" ]; then
+                range="${PREV_TAG}..${GITHUB_SHA}"
+              fi
+              commit_notes="$(git log --no-merges --format='* %s (%h)' "${range}" || true)"
+              compare_url="https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG:-HEAD}...${TAG}"
+              {
+                echo "## What's Changed"
+                printf '%s\n\n' "${commit_notes}"
+                echo "**Full Changelog**: ${compare_url}"
+              } > "${notes_file}"
+            fi
+          fi
+
           echo "Release body:"
-          cat release_body.md
+          cat "${notes_file}"
 
       - name: Upload Artifact
+        if: steps.version.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: AIPromptBridge-${{ steps.vars.outputs.tag }}
+          name: AIPromptBridge-${{ steps.version.outputs.tag }}
           path: release-artifacts/*.apk
 
+      - name: Dry Run Summary
+        if: steps.version.outputs.skip != 'true' && inputs.dry_run == true
+        run: |
+          echo "### Dry run for ${{ steps.version.outputs.tag }} (nothing published)" >> "$GITHUB_STEP_SUMMARY"
+          cat release_body.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Create GitHub Release
+        if: steps.version.outputs.skip != 'true' && inputs.dry_run != true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.vars.outputs.tag }}
-          name: AIPromptBridge ${{ steps.vars.outputs.tag }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: AIPromptBridge ${{ steps.version.outputs.tag }}
           body_path: release_body.md
           files: release-artifacts/*.apk
           draft: false
