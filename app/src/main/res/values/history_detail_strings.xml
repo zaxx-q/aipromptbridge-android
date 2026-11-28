@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_detail_screen_title">History entry</string>
+    <string name="history_detail_back">Back</string>
+    <string name="history_detail_favorite">Favorite</string>
+    <string name="history_detail_input_label">Input</string>
+    <string name="history_detail_output_label">Output</string>
+    <string name="history_detail_copy">Copy</string>
+    <string name="history_detail_share">Share</string>
+    <string name="history_detail_delete">Delete</string>
+    <string name="history_detail_cancel">Cancel</string>
+    <string name="history_detail_delete_title">Delete this entry?</string>
+    <string name="history_detail_delete_message">It will be removed from History. This cannot be undone.</string>
+    <string name="history_detail_gone">This entry no longer exists.</string>
+</resources>

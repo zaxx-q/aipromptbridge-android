@@ -1,9 +1,9 @@
 # AIPromptBridge for Android
 
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.3-blue.svg)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4-blue.svg)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Platform-Android%2011%2B%20(API%2030%2B)-green.svg)](https://android.com)
 [![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20%2F%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
-[![Tests](https://img.shields.io/badge/Tests-152%20passed-success.svg)](https://github.com)
+[![Tests](https://img.shields.io/badge/Tests-244%20passed-success.svg)](https://github.com)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
 An Android port of the desktop app [AIPromptBridge](https://github.com/zaxx-q/AIPromptBridge). It brings AI text editing and screen snipping into any mobile app using Android's native text selection menu (`ACTION_PROCESS_TEXT`) and a Quick Settings tile.
@@ -75,6 +75,20 @@ The app includes an editor to customize prompts and organize your action bar:
 
 ---
 
+### History
+
+Every finished Text Edit or Snip & Ask result is saved as **text only** (never a screenshot) and listed in **Settings → History** together with your saved chats:
+
+- **Search** across titles, questions and answers (a chat is searched through its whole conversation).
+- **Filter** by All, Text, Snip or Chats, or show only your **Favorites**.
+- Entries are **grouped by day** (Today, Yesterday, Earlier) and sorted newest first.
+- Tap an entry to open its **detail screen**: input, output, tool and date, with **Copy**, **Share**, **Delete** and a Favorite checkbox.
+- History is **on by default**. Turn it off with **Save history** in Settings; **Clear history** deletes every saved result and chat from the device. Saving is capped at 200 results and 10,000 characters per text; the oldest non-favorites go first.
+
+The list is a Compose screen; the detail screen is one deliberate XML + View Binding screen (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), section 6, for how it is isolated and how to migrate it to Compose).
+
+---
+
 ### Settings and security
 
 <p align="center">
@@ -85,6 +99,7 @@ The app includes an editor to customize prompts and organize your action bar:
 - **Key rotation**: Add multiple API keys for any provider. If a key hits a 429, 401, or 403 error, the app rotates to the next key automatically.
 - **Encrypted storage**: Keys are encrypted at rest using Android Keystore AES-GCM authenticated encryption. They are excluded from cloud backups (`allowBackup="false"`) and never printed to logcat.
 - **Theming**: Supports system, light, and dark modes based on Material 3.
+- **History controls**: A **Save history** switch, **Open history**, and **Clear history** (with confirmation).
 
 ---
 
@@ -92,7 +107,7 @@ The app includes an editor to customize prompts and organize your action bar:
 
 The project is split into two modules:
 
-- **`:core`** (Pure Kotlin / JVM): Providers, retry and rotation loops, key pools, profile resolution, prompt composition, LCS word diffing, crop math, and storage. It has no Android dependencies and runs 152 unit tests on the desktop JVM.
+- **`:core`** (Pure Kotlin / JVM): Providers, retry and rotation loops, key pools, profile resolution, prompt composition, LCS word diffing, crop math, and storage. It also holds the pure History logic (item hierarchy, search, filters, day grouping, retention caps). It has no Android dependencies and runs 244 unit tests on the desktop JVM.
 - **`:app`** (Android / Jetpack Compose): Compose UI, system integrations (`ACTION_PROCESS_TEXT`, Quick Settings tile, `MediaProjection` foreground service), navigation, and Keystore encryption.
 
 ```
@@ -101,6 +116,7 @@ core/ (Pure Kotlin/JVM)               app/ (Android Compose)
   ├── prompt/   (Catalog, Composer)     ├── feature/snip/     (Tile, SnipActivity, crop)
   ├── keys/     (KeyPool, rotation)     ├── feature/settings/ (Settings, profiles, keys)
   ├── profile/  (Profiles, resolver)    ├── feature/prompteditor/ (Actions, modifiers)
+  ├── history/  (items, search, caps)   ├── feature/history/  (list, detail ViewModel; xml/ = XML screen)
   ├── diff/     (WordDiff LCS)          ├── designsystem/     (Theme, tokens, components)
   └── engine/   (AiEngine facade)       └── data/             (Keystore cipher, transport)
 ```
@@ -150,6 +166,7 @@ Release builds automatically sign the output APK using credentials from `keystor
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): Design decisions, request pipelines, verification checklists, and stretch tasks.
 - [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md): Design system tokens, color palettes, and contrast checks.
 - [docs/ORIGINAL_NOTES.md](docs/ORIGINAL_NOTES.md): Background notes from the original Python desktop application.
+- [docs/PEMETAAN_MATERI.md](docs/PEMETAAN_MATERI.md): Pemetaan materi kuliah/study club ke file dan kelas di kode (dalam Bahasa Indonesia).
 
 ---
 

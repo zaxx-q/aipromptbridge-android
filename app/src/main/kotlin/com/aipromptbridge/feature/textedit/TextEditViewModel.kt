@@ -7,6 +7,7 @@ import com.aipromptbridge.AppContainer
 import com.aipromptbridge.core.diff.DiffSegment
 import com.aipromptbridge.core.diff.WordDiff
 import com.aipromptbridge.core.engine.AiEngine
+import com.aipromptbridge.core.history.HistoryRecorder
 import com.aipromptbridge.core.prompt.PromptAction
 import com.aipromptbridge.core.prompt.PromptCatalog
 import com.aipromptbridge.core.prompt.PromptComposer
@@ -46,6 +47,7 @@ sealed interface EditUiState {
 class TextEditViewModel(
     private val engine: AiEngine,
     private val catalog: PromptCatalog,
+    private val history: HistoryRecorder,
     val selectedText: String,
     val isReadOnly: Boolean,
 ) : ViewModel() {
@@ -108,6 +110,7 @@ class TextEditViewModel(
             _state.value = when (val result = outcome.result) {
                 is GenerateResult.Success -> {
                     val text = result.content.trim()
+                    history.recordTextEdit(action.id, action.label, custom, selectedText, text)
                     val mayReplace = outcome.destination == ResultDestination.REPLACE
                     if (mayReplace && action.autoApply && !isReadOnly) _autoReplace.tryEmit(text)
                     EditUiState.Result(
@@ -154,5 +157,5 @@ class TextEditViewModelFactory(
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        TextEditViewModel(container.engine, container.promptCatalog, selectedText, isReadOnly) as T
+        TextEditViewModel(container.engine, container.promptCatalog, container.historyRecorder, selectedText, isReadOnly) as T
 }

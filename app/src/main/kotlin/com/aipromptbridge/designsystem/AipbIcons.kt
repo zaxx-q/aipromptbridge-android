@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Star as StarSolid
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Spellcheck
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Summarize
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TableChart
@@ -90,6 +92,12 @@ object AipbIcons {
     val Snip: ImageVector get() = Icons.Outlined.Crop
     val TextSelection: ImageVector get() = Icons.Outlined.TextFields
     val Wand: ImageVector get() = Icons.Outlined.AutoFixHigh
+    val History: ImageVector get() = Icons.Outlined.History
+    val Chat: ImageVector get() = Icons.Outlined.Chat
+
+    /** Favourite flag: outline when off, solid when on (the shape changes too, so colour is not the only signal). */
+    val Star: ImageVector get() = Icons.Outlined.Star
+    val StarFilled: ImageVector get() = Icons.Filled.StarSolid
 
     /**
      * Icon ids offered by the action icon picker: one id per distinct glyph (aliases such as "reply" -> chat are left out).

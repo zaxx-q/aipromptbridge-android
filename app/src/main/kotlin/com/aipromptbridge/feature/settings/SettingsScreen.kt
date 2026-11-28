@@ -1,6 +1,8 @@
 package com.aipromptbridge.feature.settings
 
+import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -34,6 +36,7 @@ import com.aipromptbridge.designsystem.Aipb
 import com.aipromptbridge.designsystem.AipbIcons
 import com.aipromptbridge.designsystem.AipbTopBar
 import com.aipromptbridge.designsystem.ChoiceDialog
+import com.aipromptbridge.designsystem.ConfirmDialog
 import com.aipromptbridge.designsystem.RowDivider
 import com.aipromptbridge.designsystem.RowValue
 import com.aipromptbridge.designsystem.SectionHeader
@@ -42,6 +45,9 @@ import com.aipromptbridge.designsystem.StatusLabel
 import com.aipromptbridge.designsystem.SwitchRow
 import com.aipromptbridge.designsystem.TextAction
 import com.aipromptbridge.designsystem.subtitleWithMono
+import com.aipromptbridge.feature.history.CLEAR_HISTORY_MESSAGE
+import com.aipromptbridge.feature.history.CLEAR_HISTORY_TITLE
+import com.aipromptbridge.feature.history.HistoryActivity
 import com.aipromptbridge.feature.snip.requestAddSnipTile
 import com.aipromptbridge.nav.Screen
 import com.aipromptbridge.tools.ToolRegistry
@@ -76,6 +82,8 @@ data class SettingsUiState(
     val snipTileAdded: Boolean,
     /** Android 13+ can show the "add tile" prompt from inside the app. */
     val canRequestTile: Boolean,
+    /** Whether new Text Edit / Snip & Ask results are saved to History. */
+    val historyEnabled: Boolean,
 )
 
 class SettingsCallbacks(
@@ -88,6 +96,10 @@ class SettingsCallbacks(
     val onOpenModifiers: () -> Unit,
     val onThemeChange: (ThemeMode) -> Unit,
     val onDefaultResponseChange: (DefaultResponse) -> Unit,
+    val onOpenHistory: () -> Unit,
+    val onHistoryEnabledChange: (Boolean) -> Unit,
+    /** Called after the user confirmed the "Clear history" dialog. */
+    val onClearHistory: () -> Unit,
 )
 
 fun themeLabel(mode: ThemeMode): String = when (mode) {
@@ -107,6 +119,7 @@ fun responseLabel(mode: DefaultResponse): String = when (mode) {
 fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
     var showTheme by rememberSaveable { mutableStateOf(false) }
     var showResponse by rememberSaveable { mutableStateOf(false) }
+    var showClearHistory by rememberSaveable { mutableStateOf(false) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -185,6 +198,31 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                 )
                 RowDivider()
 
+                // ---- History
+                SectionHeader("History")
+                SwitchRow(
+                    title = "Save history",
+                    subtitle = "Keep the text of new results on this device. Screenshots are never saved.",
+                    checked = state.historyEnabled,
+                    onCheckedChange = callbacks.onHistoryEnabledChange,
+                    icon = AipbIcons.History,
+                )
+                RowDivider()
+                SettingsRow(
+                    title = "Open history",
+                    subtitle = "Search, favorite and reopen past results and chats.",
+                    icon = AipbIcons.Search,
+                    onClick = callbacks.onOpenHistory,
+                )
+                RowDivider()
+                SettingsRow(
+                    title = "Clear history",
+                    subtitle = "Delete every saved result and chat from this device.",
+                    icon = AipbIcons.Delete,
+                    onClick = { showClearHistory = true },
+                )
+                RowDivider()
+
                 // ---- Prompts
                 SectionHeader("Actions")
                 SettingsRow(
@@ -253,6 +291,18 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
             onDismiss = { showTheme = false },
         )
     }
+    if (showClearHistory) {
+        ConfirmDialog(
+            title = CLEAR_HISTORY_TITLE,
+            message = CLEAR_HISTORY_MESSAGE,
+            confirmLabel = "Clear",
+            onConfirm = {
+                showClearHistory = false
+                callbacks.onClearHistory()
+            },
+            onDismiss = { showClearHistory = false },
+        )
+    }
     if (showResponse) {
         ChoiceDialog(
             title = "Default response mode",
@@ -292,6 +342,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, navigate: (Scree
             textMenuEnabled = textMenuEnabled,
             snipTileAdded = settings.snipTileAdded,
             canRequestTile = Build.VERSION.SDK_INT >= 33,
+            historyEnabled = settings.historyEnabled,
         ),
         callbacks = SettingsCallbacks(
             onBack = onBack,
@@ -309,6 +360,16 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, navigate: (Scree
             },
             onDefaultResponseChange = { mode ->
                 scope.launch(Dispatchers.IO) { container.settingsStore.update { it.copy(defaultResponse = mode) } }
+            },
+            onOpenHistory = { context.startActivity(Intent(context, HistoryActivity::class.java)) },
+            onHistoryEnabledChange = { enabled ->
+                scope.launch(Dispatchers.IO) { container.settingsStore.update { it.copy(historyEnabled = enabled) } }
+            },
+            onClearHistory = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { container.history.clear() }
+                    Toast.makeText(context, "History cleared", Toast.LENGTH_SHORT).show()
+                }
             },
         ),
     )

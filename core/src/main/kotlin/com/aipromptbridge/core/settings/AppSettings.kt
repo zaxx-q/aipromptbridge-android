@@ -46,6 +46,11 @@ data class AppSettings(
      * records it from onTileAdded / onTileRemoved (and from the result of the "add tile" request).
      */
     val snipTileAdded: Boolean = false,
+    /**
+     * Whether new Text Edit and Snip results are recorded in History (text only, never screenshots). On by default.
+     * Chat sessions are saved regardless, as they always were; turning this off does not touch what is already stored.
+     */
+    val historyEnabled: Boolean = true,
 )
 
 interface SettingsRepository {

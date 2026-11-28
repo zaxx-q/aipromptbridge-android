@@ -9,7 +9,7 @@
 
 | Task | Command | Notes |
 |------|---------|-------|
-| Core unit tests | `./gradlew :core:test` | 152 tests, pure JVM — run after any `:core` change |
+| Core unit tests | `./gradlew :core:test` | 244 tests, pure JVM — run after any `:core` change |
 | Build debug APK | `./gradlew :app:assembleDebug` | Requires Android SDK, `compileSdk = 37` |
 | Build release APK | `./gradlew :app:assembleRelease` | Signs with `keystore.properties` / env vars / debug fallback |
 | Full clean build | `./gradlew clean :core:test :app:assembleDebug` | |
@@ -36,6 +36,8 @@ app/   Android module: Compose UI + OS integration
   feature/textedit/  ACTION_PROCESS_TEXT → TextEditSheet
   feature/snip/      QS tile → capture → crop → action sheet
   feature/settings/  Settings, Profiles, Keys screens
+  feature/history/   History list (Compose), detail ViewModel + Parcelable
+  feature/history/xml/  the ONE XML screen (disposable, see docs/DEVELOPMENT.md section 6)
   feature/prompteditor/  Actions, ActionEdit, Modifiers
   nav/             Screen destinations, NavViewModel
 core/  Pure Kotlin/JVM — NO android.* imports
@@ -45,6 +47,7 @@ core/  Pure Kotlin/JVM — NO android.* imports
   prompt/          PromptComposer, PromptMerge, PromptCatalog, DefaultPrompts(+Data)
   diff/WordDiff.kt LCS word diff for result view
   storage/         File-based repos, EncryptedFileKeyRepository
+  history/         HistoryItem (sealed), HistoryService, Organizer, Recorder, Repository (pure logic)
 docs/              DEVELOPMENT.md (architecture), DESIGN_NOTES.md, ORIGINAL_NOTES.md
 tools/             generate_default_prompts.py, contrast_audit.py
 ```
@@ -77,6 +80,7 @@ tools/             generate_default_prompts.py, contrast_audit.py
 | Adding new AI provider | Subclass `AiProvider`, implement `buildRequestBody`/`parseResponseBody` only. Register in `ProviderRegistry`. |
 | Adding new prompt action | Add to `tools/generate_default_prompts.py` mapping → regenerate → verify zero diff |
 | Adding UI-only feature | Put it in `app/src/.../feature/`. State logic → `:core` if testable without Android. |
+| Touching the History detail screen | It is XML on purpose and must stay disposable: Activity = binding + listeners only, logic in `HistoryDetailViewModel`, resources prefixed `history_detail_`. No other screen may use XML, Fragments, RecyclerView or Material Components. |
 | Changing design tokens | Edit `designsystem/Color.kt`, `Type.kt`, `Shape.kt`. Run `contrast_audit.py`. |
 | Touching storage/keys | Keep in `:core` (except `KeystoreSecretCipher` which needs Android Keystore) |
 
@@ -91,7 +95,7 @@ tools/             generate_default_prompts.py, contrast_audit.py
 
 ## Stack
 
-AGP 9.4.1 (built-in Kotlin — no `kotlin-android` plugin), Kotlin 2.3.21, Compose BOM 2026.08.00 (`compileSdk = 37`), Gradle 9.8.0, JDK 17+, minSdk 30, targetSdk 36.
+AGP 9.4.1 (built-in Kotlin — no `kotlin-android` plugin), Kotlin 2.4.21, Compose BOM 2026.09.00 (`compileSdk = 37`), Gradle 9.8.2, JDK 17+, minSdk 30, targetSdk 36. Build-time plugins: Compose and Parcelize (Parcelize only for `HistoryDetailArgs`).
 
 ## CI
 

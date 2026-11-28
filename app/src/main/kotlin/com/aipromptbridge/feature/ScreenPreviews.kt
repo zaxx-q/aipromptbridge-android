@@ -1,6 +1,7 @@
 package com.aipromptbridge.feature
 
 import androidx.compose.runtime.Composable
+import com.aipromptbridge.core.history.HistoryQuery
 import com.aipromptbridge.core.keys.KeyEntry
 import com.aipromptbridge.core.profile.ConnectionProfile
 import com.aipromptbridge.core.profile.ProfileBook
@@ -10,6 +11,9 @@ import com.aipromptbridge.core.settings.ThemeMode
 import com.aipromptbridge.core.tool.ToolId
 import com.aipromptbridge.designsystem.AipbTheme
 import com.aipromptbridge.designsystem.ThemePreviews
+import com.aipromptbridge.feature.history.HistoryCallbacks
+import com.aipromptbridge.feature.history.HistoryContent
+import com.aipromptbridge.feature.history.HistoryListUiState
 import com.aipromptbridge.feature.prompteditor.ActionsContent
 import com.aipromptbridge.feature.prompteditor.EditorSnapshot
 import com.aipromptbridge.feature.prompteditor.ModifiersContent
@@ -38,6 +42,7 @@ private fun SettingsPreview() = AipbTheme {
             textMenuEnabled = true,
             snipTileAdded = false,
             canRequestTile = true,
+            historyEnabled = true,
         ),
         callbacks = SettingsCallbacks(
             onBack = {},
@@ -49,6 +54,9 @@ private fun SettingsPreview() = AipbTheme {
             onOpenModifiers = {},
             onThemeChange = {},
             onDefaultResponseChange = {},
+            onOpenHistory = {},
+            onHistoryEnabledChange = {},
+            onClearHistory = {},
         ),
     )
 }
@@ -64,8 +72,32 @@ private fun SettingsNoKeysPreview() = AipbTheme {
             textMenuEnabled = false,
             snipTileAdded = true,
             canRequestTile = true,
+            historyEnabled = false,
         ),
-        callbacks = SettingsCallbacks({}, {}, {}, {}, {}, {}, {}, {}, {}),
+        callbacks = SettingsCallbacks({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+    )
+}
+
+// Only the empty states are previewed: a populated list would need invented entries, and previews never show mock text.
+@ThemePreviews
+@Composable
+private fun HistoryEmptyPreview() = AipbTheme {
+    HistoryContent(
+        query = HistoryQuery(),
+        list = HistoryListUiState(loading = false),
+        historyEnabled = true,
+        callbacks = HistoryCallbacks({}, {}, {}, {}, {}, {}, {}, {}, {}),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun HistoryEmptyAndOffPreview() = AipbTheme {
+    HistoryContent(
+        query = HistoryQuery(),
+        list = HistoryListUiState(loading = false),
+        historyEnabled = false,
+        callbacks = HistoryCallbacks({}, {}, {}, {}, {}, {}, {}, {}, {}),
     )
 }
 

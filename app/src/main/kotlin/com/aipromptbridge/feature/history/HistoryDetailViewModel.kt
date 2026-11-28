@@ -1,0 +1,146 @@
+package com.aipromptbridge.feature.history
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.aipromptbridge.AppContainer
+import com.aipromptbridge.core.history.HistoryFormat
+import com.aipromptbridge.core.history.HistoryItem
+import com.aipromptbridge.core.history.HistoryKind
+import com.aipromptbridge.core.history.HistoryService
+import java.util.Locale
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/*
+ * Everything the History detail screen knows and does lives here, with no view code. The screen today is XML
+ * (feature/history/xml); a Composable replacing it collects [HistoryDetailViewModel.state] and
+ * [HistoryDetailViewModel.effects] and calls the same event functions, and nothing in this file changes.
+ */
+
+/** What the screen shows. [kind] and [title] are known at once (they come from the Intent); the rest after the load. */
+data class HistoryDetailUiState(
+    val kind: HistoryKind,
+    /** The action label ("Fix Grammar") or, for a chat, its title. */
+    val title: String,
+    /** False until the entry has been read; the buttons stay disabled until then. */
+    val loaded: Boolean = false,
+    /** "Text Edit", "Snip & Ask" or "Chat · Snip & Ask". */
+    val toolLabel: String = "",
+    val dateText: String = "",
+    val input: String = "",
+    val output: String = "",
+    val isFavorite: Boolean = false,
+    /** True while the "Delete this entry?" confirmation is open; it lives here so it survives a rotation. */
+    val confirmingDelete: Boolean = false,
+)
+
+/** One-shot things the screen must do exactly once (unlike state, which it just draws). */
+sealed interface HistoryDetailEffect {
+    data class Copy(val text: String) : HistoryDetailEffect
+    data class Share(val text: String) : HistoryDetailEffect
+
+    /** The entry was deleted: leave the screen. */
+    data object Close : HistoryDetailEffect
+
+    /** The entry disappeared by itself (e.g. trimmed by the entry cap): tell the person and leave. */
+    data object Gone : HistoryDetailEffect
+}
+
+class HistoryDetailViewModel(
+    private val history: HistoryService,
+    private val args: HistoryDetailArgs,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val locale: () -> Locale = { Locale.getDefault() },
+) : ViewModel() {
+
+    private val mutableState = MutableStateFlow(HistoryDetailUiState(kind = args.kind, title = args.title))
+    val state: StateFlow<HistoryDetailUiState> = mutableState.asStateFlow()
+
+    private val effectChannel = Channel<HistoryDetailEffect>(Channel.BUFFERED)
+    val effects: Flow<HistoryDetailEffect> = effectChannel.receiveAsFlow()
+
+    /** Set once the entry is deleted or gone, so a late reload cannot bring it back or report it twice. */
+    private var finished = false
+
+    init {
+        viewModelScope.launch {
+            history.changes.collect {
+                if (finished) return@collect
+                val item = withContext(io) { history.find(args.itemId) }
+                if (item == null) {
+                    finished = true
+                    effectChannel.send(HistoryDetailEffect.Gone)
+                } else {
+                    mutableState.update { show(item, it) }
+                }
+            }
+        }
+    }
+
+    // ---- events ---------------------------------------------------------------------------------------------------
+
+    fun onFavoriteChanged(favorite: Boolean) {
+        val current = mutableState.value
+        if (!current.loaded || favorite == current.isFavorite) return // also stops a checkbox <-> state echo
+        mutableState.update { it.copy(isFavorite = favorite) }
+        viewModelScope.launch(io) { history.setFavorite(args.itemId, favorite) }
+    }
+
+    fun onCopyClicked() {
+        val current = mutableState.value
+        if (current.loaded) emit(HistoryDetailEffect.Copy(current.output))
+    }
+
+    fun onShareClicked() {
+        val current = mutableState.value
+        if (current.loaded) emit(HistoryDetailEffect.Share(current.output))
+    }
+
+    fun onDeleteClicked() {
+        if (mutableState.value.loaded) mutableState.update { it.copy(confirmingDelete = true) }
+    }
+
+    fun onDeleteDismissed() = mutableState.update { it.copy(confirmingDelete = false) }
+
+    fun onDeleteConfirmed() {
+        finished = true
+        mutableState.update { it.copy(confirmingDelete = false) }
+        viewModelScope.launch {
+            withContext(io) { history.delete(args.itemId) }
+            effectChannel.send(HistoryDetailEffect.Close)
+        }
+    }
+
+    private fun emit(effect: HistoryDetailEffect) {
+        viewModelScope.launch { effectChannel.send(effect) }
+    }
+
+    private fun show(item: HistoryItem, previous: HistoryDetailUiState) = previous.copy(
+        kind = item.kind,
+        title = item.title,
+        loaded = true,
+        toolLabel = toolLabel(item),
+        dateText = HistoryFormat.dateTime(item.timestamp, history.currentZone(), locale()),
+        input = item.input,
+        output = item.output,
+        isFavorite = item.isFavorite,
+    )
+}
+
+class HistoryDetailViewModelFactory(
+    private val container: AppContainer,
+    private val args: HistoryDetailArgs,
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T = HistoryDetailViewModel(container.history, args) as T
+}

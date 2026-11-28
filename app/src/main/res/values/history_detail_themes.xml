@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plain platform themes (no Material Components, no AppCompat). Light and Dark are chosen explicitly so the in-app
+         Theme setting applies; Theme.Aipb.HistoryDetail below follows the system and is what the manifest uses. -->
+    <style name="Theme.Aipb.HistoryDetail.Light" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="historyDetailSurface">@color/history_detail_light_surface</item>
+        <item name="historyDetailOnSurface">@color/history_detail_light_on_surface</item>
+        <item name="historyDetailOnSurfaceVariant">@color/history_detail_light_on_surface_variant</item>
+        <item name="historyDetailPanel">@color/history_detail_light_panel</item>
+        <item name="historyDetailAccent">@color/history_detail_light_accent</item>
+        <item name="historyDetailOnAccent">@color/history_detail_light_on_accent</item>
+        <item name="historyDetailError">@color/history_detail_light_error</item>
+        <item name="android:windowBackground">@color/history_detail_light_surface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <style name="Theme.Aipb.HistoryDetail.Dark" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="historyDetailSurface">@color/history_detail_dark_surface</item>
+        <item name="historyDetailOnSurface">@color/history_detail_dark_on_surface</item>
+        <item name="historyDetailOnSurfaceVariant">@color/history_detail_dark_on_surface_variant</item>
+        <item name="historyDetailPanel">@color/history_detail_dark_panel</item>
+        <item name="historyDetailAccent">@color/history_detail_dark_accent</item>
+        <item name="historyDetailOnAccent">@color/history_detail_dark_on_accent</item>
+        <item name="historyDetailError">@color/history_detail_dark_error</item>
+        <item name="android:windowBackground">@color/history_detail_dark_surface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- System setting = light (values-night/history_detail_themes.xml makes it dark at night). -->
+    <style name="Theme.Aipb.HistoryDetail" parent="Theme.Aipb.HistoryDetail.Light" />
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- History detail screen (XML): colour roles resolved per theme. Mirrors the Compose tokens in designsystem/Color.kt. -->
+<resources>
+    <attr name="historyDetailSurface" format="color" />
+    <attr name="historyDetailOnSurface" format="color" />
+    <attr name="historyDetailOnSurfaceVariant" format="color" />
+    <attr name="historyDetailPanel" format="color" />
+    <attr name="historyDetailAccent" format="color" />
+    <attr name="historyDetailOnAccent" format="color" />
+    <attr name="historyDetailError" format="color" />
+</resources>

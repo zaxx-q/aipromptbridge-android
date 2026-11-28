@@ -2,10 +2,12 @@ import java.io.FileInputStream
 import java.util.Properties
 
 // :app — Android UI (Jetpack Compose) + OS integration (PROCESS_TEXT, Quick Settings tile, screen capture).
-// AGP 9 built-in Kotlin: no kotlin-android plugin. The Compose compiler plugin is still required.
+// AGP 9 built-in Kotlin: no kotlin-android plugin. The Compose and Parcelize compiler plugins are still required.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // @Parcelize for the History detail screen's Intent extra (feature/history/HistoryDetailArgs.kt).
+    alias(libs.plugins.kotlin.parcelize)
 }
 
 android {
@@ -83,6 +85,8 @@ android {
 
     buildFeatures {
         compose = true
+        // ONLY for the one XML screen (feature/history/xml, one package). Remove with it; see docs/DEVELOPMENT.md migration checklist.
+        viewBinding = true
     }
 }
 

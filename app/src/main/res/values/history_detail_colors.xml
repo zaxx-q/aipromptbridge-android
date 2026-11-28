@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same hex values as LightColors / DarkColors in designsystem/Color.kt (surface, onSurface, onSurfaceVariant,
+     surfaceContainer, primary, onPrimary, error). Both sets live here so the Theme setting can force either one. -->
+<resources>
+    <color name="history_detail_light_surface">#FAF8FF</color>
+    <color name="history_detail_light_on_surface">#151B2F</color>
+    <color name="history_detail_light_on_surface_variant">#444655</color>
+    <color name="history_detail_light_panel">#EBEDFF</color>
+    <color name="history_detail_light_accent">#2447E0</color>
+    <color name="history_detail_light_on_accent">#FFFFFF</color>
+    <color name="history_detail_light_error">#BA1A1A</color>
+
+    <color name="history_detail_dark_surface">#0F1424</color>
+    <color name="history_detail_dark_on_surface">#E8ECF8</color>
+    <color name="history_detail_dark_on_surface_variant">#A7B0CC</color>
+    <color name="history_detail_dark_panel">#222A45</color>
+    <color name="history_detail_dark_accent">#8EA3FF</color>
+    <color name="history_detail_dark_on_accent">#0B1024</color>
+    <color name="history_detail_dark_error">#FFB4AB</color>
+</resources>

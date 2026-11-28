@@ -19,7 +19,9 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
   profile/   ConnectionProfile, ProfileResolver                 feature/prompteditor/ Actions, ActionEdit, Modifiers screens
   prompt/    PromptAction/Group/Modifier/Config, PromptComposer,feature/common/    ErrorPanel, clipboard/share helpers
              PromptMerge, PromptCatalog, DefaultPrompts(+Data)  nav/         Screen, Destination, NavViewModel
-  session/   ChatSession, SessionRepository                     tools/       AiTool + ToolRegistry
+  session/   ChatSession, SessionRepository                     feature/history/ History list (Compose), detail ViewModel + Parcelable
+  history/   HistoryItem (sealed), HistoryService/Organizer/    feature/history/xml/ the ONE XML screen (see section 6)
+             Recorder/Repository, retention caps                tools/       AiTool + ToolRegistry
   diff/      WordDiff (LCS word diff for the result view)
   snip/      CropMath (view -> bitmap pixel mapping)
   storage/   File*Repository, EncryptedFileKeyRepository
@@ -56,6 +58,9 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
 | **AES-GCM Keystore Encryption** | API keys are stored encrypted on-device via Android Keystore authenticated encryption (`EncryptedFileKeyRepository`). |
 | **Deterministic Prompt Generation** | Default prompts (~65 KB of prompt engineering, including Humanizer and Code Review) are mechanically generated from the desktop app via `tools/generate_default_prompts.py`. Never hand-edit `DefaultPromptsData.kt`. |
 | **3-Way Prompt Merge (`PromptMerge`)** | Preserves user customizations while allowing app updates to ship improved default prompts. Default actions edited by the user are marked `isDefault = false`. |
+| **History stores text only, with caps** | Results are kept as text (never screenshots) so the file stays small and nothing sensitive is captured by accident. Caps (200 entries, 10,000 characters per text) bound `history.json` to a few MB; favorites are spared first. |
+| **History logic in `:core`, UI thin** | Search, filters, day grouping and retention are pure functions or small classes with an injectable clock and zone, so they are unit tested on the JVM. Screens only draw state from a ViewModel. |
+| **One XML screen, on purpose** | The History detail screen is XML + View Binding to satisfy a course checklist. It is isolated in one package and a few `history_detail_*` resources, with all logic in a ViewModel a Composable can reuse unchanged (section 6). |
 
 ---
 
@@ -69,6 +74,17 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
 - **Phase 6 (Prompt Editor):** In-app prompt catalog management: action list, reorderable bar order (accessible up/down controls), group assignments, system prompt and task editors.
 - **Phase 7 (Snip & Ask):** MediaProjection foreground service capture, zero-flicker frame grab, interactive touch crop with live dimensions, action sheet with cropped preview, and "Continue in chat" image context passing. Verified on Android 15 (API 35).
 - **Phase 8 (Prompt Modifiers):** Real-time modifiers (Shorter, Formal, Variations, Language) injected dynamically into requests from the sheet tune toggle or dedicated editor.
+- **Phase 9 (History):** Unified history of Text Edit / Snip results and saved chats (section 3a), a Compose list screen, and an XML detail screen (section 6).
+
+### 3a. History design
+
+- **Sources.** `HistoryService.items()` merges two stores into one list of `HistoryItem`: recorded action results (`HistoryRepository`, `history.json`) and saved chat sessions (`SessionRepository`). Item ids are `record:<n>` / `chat:<n>`, so the two number spaces never collide. Favorite flags for both live in `history.json` because the session store has no such field.
+- **Hierarchy.** `HistoryItem` is a sealed class; `TextEditItem`, `SnipItem` (through `ActionResultItem`) and `ChatItem` override `input`, `output`, `title`, `id` and `searchText`. The screens use only the base type.
+- **Recording.** `TextEditViewModel` / `SnipViewModel` call `HistoryRecorder.recordTextEdit/recordSnip` once when a result arrives. The recorder is created in `AppContainer`, reads the **Save history** switch at the moment of recording, and writes on `Dispatchers.IO` (never the main thread). A failed write is logged and dropped; it never breaks the action.
+- **Caps.** `HistoryPolicy` (200 entries, 10,000 characters per text) is applied inside `HistoryRepository.add` in one atomic step. Favorites are spared first, the entry just added is never evicted by its own insertion, and "newest" means highest id (not timestamp), so a device clock that jumps back cannot drop fresh entries. Chats are not capped by History: they belong to the chat feature.
+- **Grouping.** `HistoryOrganizer.groupByDay(items, now, zone)` is a pure function; `HistoryService` supplies `now` from an injected `Clock` and the zone from an injected function, so tests pin both.
+- **Change notification.** `HistoryService.changes` is a `StateFlow<Long>` revision counter. The list and detail ViewModels re-read when it ticks, so a favorite toggled on one screen appears on the other.
+- **Clear.** `HistoryService.clear()` removes records, favorites **and saved chat sessions** (the list shows chats, so clearing must remove them too). Turning the switch off does not delete anything and does not stop chats from being saved by the chat feature.
 
 ---
 
@@ -77,7 +93,7 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
 To verify the codebase:
 
 ```bash
-# 1. Run all core JVM unit tests (152 tests)
+# 1. Run all core JVM unit tests (244 tests)
 ./gradlew :core:test
 
 # 2. Build debug and release APKs
@@ -110,4 +126,34 @@ The following stretch enhancements are parked for future releases:
 5. **Streaming Responses (SSE)** (`data/UrlConnectionTransport.kt`): Add Server-Sent Events parsing to `HttpTransport` for token-by-token real-time streaming in Chat mode.
 6. **Provider Parameter Updates**: Support newer OpenAI `max_completion_tokens` parameter and Gemini `thinkingConfig`.
 7. **Biometric Gate** (`data/KeystoreSecretCipher.kt`): Option to enforce biometric authentication (`setUserAuthenticationRequired(true)`) before decrypting stored API keys.
-8. **Saved Session History UI**: Dedicated screen to browse, search, and resume past multi-turn chat sessions.
+8. **Resume a chat from History**: History already lists and searches saved chats; opening one shows its first question and latest answer, but there is no way yet to continue the conversation from there.
+9. **Detail screen in Compose**: Replace the XML detail screen with a Composable (section 6).
+
+---
+
+## 6. XML screen -> Compose migration checklist
+
+The History detail screen (`HistoryDetailActivity`) is the **only** XML screen. It exists to satisfy a course checklist (XML views, View Binding, Intent + Parcelable between Activities); the rest of the app is Compose. It was built so that removing it is a short, mechanical job.
+
+**Why it is easy to remove.** The Activity only inflates the layout, attaches listeners and draws `HistoryDetailUiState`. All state and logic is in `HistoryDetailViewModel` (`StateFlow<HistoryDetailUiState>` + `effects` + event functions `onFavoriteChanged`, `onCopyClicked`, `onShareClicked`, `onDeleteClicked/Confirmed/Dismissed`).
+
+**Delete (everything XML-related):**
+
+- [ ] The package `app/src/main/kotlin/com/aipromptbridge/feature/history/xml/` (only `HistoryDetailActivity.kt`).
+- [ ] `app/src/main/res/layout/history_detail_activity.xml`.
+- [ ] `app/src/main/res/drawable/history_detail_*.xml` (icons, panel, button backgrounds, favorite selector).
+- [ ] `app/src/main/res/values/history_detail_{attrs,colors,strings,themes}.xml` and `values-night/history_detail_themes.xml`.
+- [ ] The `HistoryDetailActivity` `<activity>` block in `AndroidManifest.xml`.
+- [ ] `viewBinding = true` (and its comment) in `app/build.gradle.kts`.
+
+**Keep (still valid after the migration):** `HistoryDetailArgs` (Parcelable), `HistoryDetailViewModel` with its factory, state and effects, `HistoryLabels.kt`, and everything in `:core`. If the new detail screen is not an Activity of its own (for example a state inside `HistoryActivity`), `HistoryDetailArgs` and the Parcelize plugin in `build.gradle.kts` / `libs.versions.toml` may go too.
+
+**Write:**
+
+- [ ] `feature/history/HistoryDetailScreen.kt`: a stateless `HistoryDetailContent(state: HistoryDetailUiState, onBack, onFavoriteChanged, onCopy, onShare, onDelete, onDeleteConfirmed, onDeleteDismissed)` built from the design system (`AipbTopBar`, `SectionHeader`, `Panel`, `PrimaryButton`, `SecondaryButton`, `ConfirmDialog`, `AipbIcons.Star` / `StarFilled`). Show `ConfirmDialog` while `state.confirmingDelete` is true.
+- [ ] A Compose `HistoryDetailActivity` (same name, in `feature/history/`): `by viewModels { HistoryDetailViewModelFactory(container, HistoryDetailArgs.from(intent)!!) }`, `setContent { AipbAppTheme(container.settingsStore) { ... } }` (this replaces the explicit Light/Dark theme switch the XML Activity does), and a `LaunchedEffect` collecting `viewModel.effects` with the same mapping the XML Activity has in `perform()`: `Copy` -> `copyToClipboard`, `Share` -> `shareText`, `Close` -> `finish()`, `Gone` -> toast + `finish()`.
+- [ ] A manifest entry for it (no theme override needed: the application theme applies).
+- [ ] In `HistoryActivity.openDetail()` change the import from `...history.xml.HistoryDetailActivity` to the new class. It is the only line in the list that knows the detail screen is XML.
+- [ ] Update `docs/PEMETAAN_MATERI.md` (items 5, 6 and 10 no longer have an XML screen) and the CHANGELOG.
+
+**Check:** `./gradlew :app:assembleDebug`, then search for `databinding`, `history_detail_` and `R.layout` (nothing should remain), and open History -> an entry on a device to confirm favorite, copy, share and delete still work.

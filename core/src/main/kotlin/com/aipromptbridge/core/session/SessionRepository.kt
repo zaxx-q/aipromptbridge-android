@@ -7,6 +7,11 @@ interface SessionRepository {
     fun create(origin: String, title: String, profileOverride: String? = null, now: Long = System.currentTimeMillis()): ChatSession
     fun save(session: ChatSession)
     fun delete(id: Long)
+
+    /** Removes every session (History's "Clear"). Implementations should override this with a single write. */
+    fun deleteAll() {
+        all().forEach { delete(it.id) }
+    }
 }
 
 class InMemorySessionRepository : SessionRepository {
@@ -25,4 +30,5 @@ class InMemorySessionRepository : SessionRepository {
 
     @Synchronized override fun save(session: ChatSession) { sessions[session.id] = session }
     @Synchronized override fun delete(id: Long) { sessions.remove(id) }
+    @Synchronized override fun deleteAll() { sessions.clear() }
 }

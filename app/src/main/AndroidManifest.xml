@@ -52,6 +52,18 @@
             android:theme="@style/Theme.Aipb.Translucent"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- History list (Compose). Opened from Settings with an explicit Intent. -->
+        <activity
+            android:name=".feature.history.HistoryActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- History detail (XML + View Binding), opened from the list with an explicit Intent carrying a Parcelable. -->
+        <activity
+            android:name=".feature.history.xml.HistoryDetailActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Aipb.HistoryDetail" />
+
         <service
             android:name=".feature.snip.ScreenCaptureService"
             android:exported="false"

@@ -109,6 +109,48 @@ fun ActionChip(
 }
 
 /**
+ * A filter chip with the same shape and colours as [ActionChip], but a plain-text label and an optional leading [icon]
+ * (an [ImageVector] straight from [AipbIcons]). [selected] is announced as the selected state, for a single choice
+ * among several (All / Text / Snip / Chat); set [toggle] for an independent on/off chip such as "Favorites".
+ */
+@Composable
+fun ChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    toggle: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = if (selected) colors.primary else colors.surfaceContainer,
+        contentColor = if (selected) colors.onPrimary else colors.onSurface,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+                if (toggle) {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(selected)
+                } else {
+                    this.selected = selected
+                }
+            },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
+
+/**
  * 48dp icon button with an on/off state (accent fill when on). [stateText] is what TalkBack reads after the label,
  * e.g. "2 on", so the state is not conveyed by colour alone.
  */

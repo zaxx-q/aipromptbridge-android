@@ -45,4 +45,10 @@ class FileSessionRepository(private val file: File) : SessionRepository {
         val data = read()
         write(data.copy(sessions = data.sessions.filter { it.id != id }))
     }
+
+    /** Keeps `nextId`, so a session id is never handed out twice. */
+    @Synchronized
+    override fun deleteAll() {
+        write(read().copy(sessions = emptyList()))
+    }
 }

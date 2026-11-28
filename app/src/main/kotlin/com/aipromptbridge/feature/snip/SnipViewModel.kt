@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.aipromptbridge.AppContainer
 import com.aipromptbridge.core.engine.AiEngine
+import com.aipromptbridge.core.history.HistoryRecorder
 import com.aipromptbridge.core.prompt.PromptAction
 import com.aipromptbridge.core.prompt.PromptCatalog
 import com.aipromptbridge.core.prompt.PromptComposer
@@ -55,6 +56,7 @@ sealed interface SnipResult {
 class SnipViewModel(
     private val engine: AiEngine,
     private val catalog: PromptCatalog,
+    private val history: HistoryRecorder,
     /** From Settings > Default response mode. */
     initialResponseMode: ResponseMode = ResponseMode.SHOW,
 ) : ViewModel() {
@@ -137,8 +139,12 @@ class SnipViewModel(
                 ),
             )
             _result.value = when (val result = outcome.result) {
-                is GenerateResult.Success ->
-                    SnipResult.Done(result.content.trim(), outcome.destination, runId, action.id, action.label, request)
+                is GenerateResult.Success -> {
+                    val text = result.content.trim()
+                    // Text only: the question and the answer. The screenshot never leaves this ViewModel.
+                    history.recordSnip(action.id, action.label, request, text)
+                    SnipResult.Done(text, outcome.destination, runId, action.id, action.label, request)
+                }
                 is GenerateResult.Failure ->
                     SnipResult.Error(result.message, missingApiKey = result.kind == FailureKind.NO_API_KEY)
             }
@@ -162,6 +168,7 @@ class SnipViewModelFactory(private val container: AppContainer) : ViewModelProvi
         SnipViewModel(
             container.engine,
             container.promptCatalog,
+            container.historyRecorder,
             container.settingsStore.current.defaultResponse.toResponseMode(),
         ) as T
 }

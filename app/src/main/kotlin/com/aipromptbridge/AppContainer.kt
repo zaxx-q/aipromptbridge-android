@@ -1,7 +1,11 @@
 package com.aipromptbridge
 
 import android.content.Context
+import android.util.Log
 import com.aipromptbridge.core.engine.AiEngine
+import com.aipromptbridge.core.history.HistoryRecorder
+import com.aipromptbridge.core.history.HistoryRepository
+import com.aipromptbridge.core.history.HistoryService
 import com.aipromptbridge.core.http.HttpTransport
 import com.aipromptbridge.core.keys.KeyPoolRegistry
 import com.aipromptbridge.core.keys.KeyRepository
@@ -10,6 +14,7 @@ import com.aipromptbridge.core.prompt.PromptCatalog
 import com.aipromptbridge.core.session.SessionRepository
 import com.aipromptbridge.core.settings.SettingsStore
 import com.aipromptbridge.core.storage.EncryptedFileKeyRepository
+import com.aipromptbridge.core.storage.FileHistoryRepository
 import com.aipromptbridge.core.storage.FileProfileRepository
 import com.aipromptbridge.core.storage.FilePromptsRepository
 import com.aipromptbridge.core.storage.FileSessionRepository
@@ -49,4 +54,23 @@ class AppContainer(context: Context) {
     val settingsStore: SettingsStore by lazy { SettingsStore(FileSettingsRepository(File(dir, "settings.json"))) }
 
     val engine: AiEngine by lazy { AiEngine(profileRepository, keyPools, promptCatalog, transport) }
+
+    val historyRepository: HistoryRepository by lazy { FileHistoryRepository(File(dir, "history.json")) }
+
+    /** Recorded Text Edit / Snip results and saved chats as one list. Blocking: use it off the main thread. */
+    val history: HistoryService by lazy { HistoryService(historyRepository, sessions) }
+
+    /**
+     * What the Text Edit and Snip flows call when a result is ready. Writes on [appScope] (IO), so it never blocks the UI,
+     * and checks the Settings switch each time it is asked to record.
+     */
+    val historyRecorder: HistoryRecorder by lazy {
+        HistoryRecorder(
+            service = history,
+            isEnabled = { settingsStore.current.historyEnabled },
+            scope = appScope,
+            // The exception only: never the entry's text.
+            onError = { Log.w("History", "Could not save a history entry", it) },
+        )
+    }
 }
