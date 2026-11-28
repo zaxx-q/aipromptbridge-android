@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 
 - **History**: Finished Text Edit and Snip & Ask results are saved as text (never screenshots) and listed with the already-saved chat sessions in one place. Search, filters (All / Text / Snip / Chats), a Favorites filter, grouping by day (Today / Yesterday / Earlier), per-entry delete and **Clear history**.
