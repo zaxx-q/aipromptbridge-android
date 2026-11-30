@@ -1,20 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Same hex values as LightColors / DarkColors in designsystem/Color.kt (surface, onSurface, onSurfaceVariant,
-     surfaceContainer, primary, onPrimary, error). Both sets live here so the Theme setting can force either one. -->
+<!-- Same hex values as LightColors / DarkColors / LightExtraColors / DarkExtraColors in designsystem/Color.kt.
+     Both sets live here so the in-app Theme setting can force either one. -->
 <resources>
-    <color name="history_detail_light_surface">#FAF8FF</color>
-    <color name="history_detail_light_on_surface">#151B2F</color>
-    <color name="history_detail_light_on_surface_variant">#444655</color>
-    <color name="history_detail_light_panel">#EBEDFF</color>
-    <color name="history_detail_light_accent">#2447E0</color>
-    <color name="history_detail_light_on_accent">#FFFFFF</color>
-    <color name="history_detail_light_error">#BA1A1A</color>
+    <color name="history_detail_light_on_surface">#0E1330</color>
+    <color name="history_detail_light_on_surface_variant">#475070</color>
+    <color name="history_detail_light_error">#C2214B</color>
+    <color name="history_detail_light_error_edge">#66C2214B</color>
+    <color name="history_detail_light_glass_top">#E6FFFFFF</color>
+    <color name="history_detail_light_glass_fill">#9EFFFFFF</color>
+    <color name="history_detail_light_glass_edge">#1F3C4A9A</color>
+    <color name="history_detail_light_rim">#FFFFFFFF</color>
+    <color name="history_detail_light_rim_clear">#00FFFFFF</color>
+    <color name="history_detail_light_heading">#1B2570</color>
+    <color name="history_detail_light_heading_glow">#1A5A3FE6</color>
+    <color name="history_detail_light_violet">#5A3FE6</color>
+    <color name="history_detail_light_cyan">#087493</color>
+    <color name="history_detail_light_mint">#0E7A55</color>
+    <color name="history_detail_light_amber">#8A5A00</color>
 
-    <color name="history_detail_dark_surface">#0F1424</color>
-    <color name="history_detail_dark_on_surface">#E8ECF8</color>
-    <color name="history_detail_dark_on_surface_variant">#A7B0CC</color>
-    <color name="history_detail_dark_panel">#222A45</color>
-    <color name="history_detail_dark_accent">#8EA3FF</color>
-    <color name="history_detail_dark_on_accent">#0B1024</color>
-    <color name="history_detail_dark_error">#FFB4AB</color>
+    <color name="history_detail_dark_on_surface">#E7EEFB</color>
+    <color name="history_detail_dark_on_surface_variant">#9DA7BA</color>
+    <color name="history_detail_dark_error">#FF8DA5</color>
+    <color name="history_detail_dark_error_edge">#66FF8DA5</color>
+    <color name="history_detail_dark_glass_top">#12A8D8F5</color>
+    <color name="history_detail_dark_glass_fill">#0BBAD6F7</color>
+    <color name="history_detail_dark_glass_edge">#1ABACFF7</color>
+    <color name="history_detail_dark_rim">#38D8ECF8</color>
+    <color name="history_detail_dark_rim_clear">#00D8ECF8</color>
+    <color name="history_detail_dark_heading">#D8ECF8</color>
+    <color name="history_detail_dark_heading_glow">#3DAECFF2</color>
+    <color name="history_detail_dark_violet">#A99BFF</color>
+    <color name="history_detail_dark_cyan">#56D9F2</color>
+    <color name="history_detail_dark_mint">#5BE3AE</color>
+    <color name="history_detail_dark_amber">#FFC766</color>
+
+    <!-- Brand gradient (identical in both themes) and the white label on it. -->
+    <color name="history_detail_brand_start">#6B3DF5</color>
+    <color name="history_detail_brand_end">#4263F0</color>
+    <color name="history_detail_on_brand">#FFFFFF</color>
 </resources>

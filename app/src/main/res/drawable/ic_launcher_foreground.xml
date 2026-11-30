@@ -1,14 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The bridge: a suspension arch with three hangers over a deck, one signal node at the crown. Everything sits inside the
+     66dp safe circle of the 108dp adaptive canvas. The strokes are a cyan -> violet -> blue gradient; the node is mint. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- A simple "bridge": arch + deck. TODO: replace with a designed icon. -->
+    <!-- the glyph is 3dp low so its visual centre sits on the canvas centre -->
+    <group android:translateY="3">
+    <!-- Hangers -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,66 L30,54 Q54,30 78,54 L78,66 L72,66 L72,57 Q54,40 36,57 L36,66 Z" />
+        android:pathData="M40.4,46 L40.4,63 M54,46.5 L54,63 M67.6,46 L67.6,63"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="78"
+                android:endY="0"
+                android:startX="30"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#B356D9F2" android:offset="0.0" />
+                <item android:color="#B3A99BFF" android:offset="0.55" />
+                <item android:color="#B386AFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Arch -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M24,70 L84,70 L84,76 L24,76 Z" />
+        android:pathData="M29,63 C29,36 79,36 79,63"
+        android:strokeLineCap="round"
+        android:strokeWidth="5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="79"
+                android:endY="0"
+                android:startX="29"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF56D9F2" android:offset="0.0" />
+                <item android:color="#FFA99BFF" android:offset="0.55" />
+                <item android:color="#FF86AFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Deck -->
+    <path
+        android:pathData="M26.5,64.5 L81.5,64.5"
+        android:strokeLineCap="round"
+        android:strokeWidth="5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="81.5"
+                android:endY="0"
+                android:startX="26.5"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF56D9F2" android:offset="0.0" />
+                <item android:color="#FFA99BFF" android:offset="0.55" />
+                <item android:color="#FF86AFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Signal node at the crown: soft halo + mint core -->
+    <path
+        android:fillColor="#335BE3AE"
+        android:pathData="M54,42.75 m-7.5,0 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0z" />
+    <path
+        android:fillColor="#FF5BE3AE"
+        android:pathData="M54,42.75 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0z" />
+    </group>
 </vector>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#2447E0</color>
+    <!-- Window background behind Compose (visible for a frame before the first draw). Same value as `background` in
+         designsystem/Color.kt; values-night has the dark one. -->
+    <color name="aipb_window_background">#F2F4FF</color>
 </resources>

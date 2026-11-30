@@ -1,6 +1,5 @@
 package com.aipromptbridge.feature.history
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,11 +7,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,8 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,10 +39,18 @@ import com.aipromptbridge.AppContainer
 import com.aipromptbridge.core.history.HistoryFilter
 import com.aipromptbridge.core.history.HistoryKind
 import com.aipromptbridge.core.history.HistoryQuery
+import com.aipromptbridge.designsystem.Aipb
+import com.aipromptbridge.designsystem.AipbAccent
 import com.aipromptbridge.designsystem.AipbIcons
+import com.aipromptbridge.designsystem.AipbShape
+import com.aipromptbridge.designsystem.AipbSurface
+import com.aipromptbridge.designsystem.AipbTextField
 import com.aipromptbridge.designsystem.AipbTopBar
 import com.aipromptbridge.designsystem.ChoiceChip
 import com.aipromptbridge.designsystem.ConfirmDialog
+import com.aipromptbridge.designsystem.GlassRow
+import com.aipromptbridge.designsystem.GlowEmblem
+import com.aipromptbridge.designsystem.IconChip
 import com.aipromptbridge.designsystem.RowDivider
 import com.aipromptbridge.designsystem.SectionHeader
 import com.aipromptbridge.designsystem.TextAction
@@ -79,7 +82,7 @@ fun HistoryContent(
     var showClearAll by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AipbSurface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -145,7 +148,7 @@ fun HistoryContent(
 @Composable
 private fun SearchField(value: String, onValueChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
-    OutlinedTextField(
+    AipbTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier
@@ -159,7 +162,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit) {
             }
         },
         singleLine = true,
-        shape = MaterialTheme.shapes.small,
+        shape = AipbShape.Pill,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
     )
@@ -180,6 +183,7 @@ private fun FilterRow(query: HistoryQuery, list: HistoryListUiState, callbacks: 
                 label = "${filterLabel(filter)} ${list.countFor(filter)}",
                 selected = query.filter == filter,
                 onClick = { callbacks.onFilterChange(filter) },
+                accent = filterAccent(filter),
             )
         }
         ChoiceChip(
@@ -188,6 +192,7 @@ private fun FilterRow(query: HistoryQuery, list: HistoryListUiState, callbacks: 
             icon = if (query.favoritesOnly) AipbIcons.StarFilled else AipbIcons.Star,
             toggle = true,
             onClick = { callbacks.onFavoritesOnlyChange(!query.favoritesOnly) },
+            accent = AipbAccent.Amber,
         )
     }
 }
@@ -201,7 +206,7 @@ private fun HistoryList(
 ) {
     LazyColumn(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
         for (section in sections) {
-            item(key = "header:${section.bucket}") { SectionHeader(section.label) }
+            item(key = "header:${section.bucket}") { SectionHeader(section.label, accent = AipbAccent.Amber) }
             items(section.rows, key = { it.id }) { row ->
                 HistoryRow(
                     row = row,
@@ -218,18 +223,16 @@ private fun HistoryList(
 @Composable
 private fun HistoryRow(row: HistoryRowUi, onOpen: () -> Unit, onToggleFavorite: () -> Unit, onDelete: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClickLabel = "Open", onClick = onOpen)
-            .heightIn(min = 72.dp)
-            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    val accent = kindAccent(row.kind)
+    GlassRow(
+        accent = accent,
+        onClick = onOpen,
+        onClickLabel = "Open",
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
     ) {
-        Icon(kindIcon(row.kind), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
+        IconChip(kindIcon(row.kind), accent)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.title, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (row.preview.isNotEmpty()) {
                 Text(
                     row.preview,
@@ -246,29 +249,35 @@ private fun HistoryRow(row: HistoryRowUi, onOpen: () -> Unit, onToggleFavorite: 
             Icon(
                 imageVector = if (row.isFavorite) AipbIcons.StarFilled else AipbIcons.Star,
                 contentDescription = "Favorite",
-                tint = if (row.isFavorite) colors.primary else colors.onSurfaceVariant,
+                tint = if (row.isFavorite) Aipb.extra.amber else colors.onSurfaceVariant,
             )
         }
-        IconButton(onClick = onDelete) { Icon(AipbIcons.Delete, contentDescription = "Delete") }
+        IconButton(onClick = onDelete) { Icon(AipbIcons.Delete, contentDescription = "Delete", tint = colors.onSurfaceVariant) }
     }
 }
 
 @Composable
 private fun EmptyHistory(historyEnabled: Boolean) {
     Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        GlowEmblem(AipbIcons.History, AipbAccent.Amber)
         Text(
             "No history yet. Results from Text Edit and Snip & Ask, and your saved chats, show up here.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
         if (!historyEnabled) {
             Text(
                 "Saving is switched off, so new results are not kept. You can turn it on in Settings.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -277,16 +286,35 @@ private fun EmptyHistory(historyEnabled: Boolean) {
 @Composable
 private fun NoMatches(onClearFilters: () -> Unit) {
     Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        GlowEmblem(AipbIcons.Search, AipbAccent.Cyan, diameter = 112.dp)
         Text(
             "Nothing matches. Try other words, or remove a filter.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
         TextAction("Clear search and filters", onClick = onClearFilters)
     }
+}
+
+/** Colour = kind of entry: violet text edits, cyan snips, mint chats (same hues as everywhere else in the app). */
+private fun kindAccent(kind: HistoryKind): AipbAccent = when (kind) {
+    HistoryKind.TEXT -> AipbAccent.Violet
+    HistoryKind.SNIP -> AipbAccent.Cyan
+    HistoryKind.CHAT -> AipbAccent.Mint
+}
+
+private fun filterAccent(filter: HistoryFilter): AipbAccent? = when (filter) {
+    HistoryFilter.ALL -> null
+    HistoryFilter.TEXT -> AipbAccent.Violet
+    HistoryFilter.SNIP -> AipbAccent.Cyan
+    HistoryFilter.CHAT -> AipbAccent.Mint
 }
 
 private fun kindIcon(kind: HistoryKind): ImageVector = when (kind) {

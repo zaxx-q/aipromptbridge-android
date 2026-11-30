@@ -4,6 +4,10 @@ import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -11,7 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +24,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +44,11 @@ import com.aipromptbridge.core.settings.DefaultResponse
 import com.aipromptbridge.core.settings.ThemeMode
 import com.aipromptbridge.core.tool.ToolId
 import com.aipromptbridge.designsystem.Aipb
+import com.aipromptbridge.designsystem.AipbAccent
+import com.aipromptbridge.designsystem.AipbSurface
+import com.aipromptbridge.designsystem.AipbTitle
+import com.aipromptbridge.designsystem.BridgeScene
+import com.aipromptbridge.designsystem.StatusPill
 import com.aipromptbridge.designsystem.AipbIcons
 import com.aipromptbridge.designsystem.AipbTopBar
 import com.aipromptbridge.designsystem.ChoiceDialog
@@ -114,6 +130,41 @@ fun responseLabel(mode: DefaultResponse): String = when (mode) {
     DefaultResponse.SHARE -> "Share"
 }
 
+/** Status sentence for the hero pill, derived from the real connection state (never invented). */
+private fun heroStatus(connection: ConnectionSummary?): Pair<androidx.compose.ui.text.AnnotatedString, AipbAccent> = when {
+    connection == null -> buildAnnotatedString { append("Checking your connection…") } to AipbAccent.Blue
+    connection.keyCount == 0 -> buildAnnotatedString { append("Add an API key to get started") } to AipbAccent.Amber
+    else -> buildAnnotatedString {
+        append("Ready · ")
+        withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(connection.model) }
+        append(" · ")
+        append(if (connection.keyCount == 1) "1 key" else "${connection.keyCount} keys")
+    } to AipbAccent.Mint
+}
+
+/** Top of the Settings home: the bridge schematic, the app name and a live status pill. */
+@Composable
+private fun SettingsHero(connection: ConnectionSummary?) {
+    val (status, accent) = heroStatus(connection)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BridgeScene(Modifier.widthIn(max = 420.dp))
+        AipbTitle(
+            "AIPromptBridge",
+            style = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { heading() },
+        )
+        Spacer(Modifier.height(12.dp))
+        StatusPill(status, accent, pulsing = accent == AipbAccent.Mint)
+    }
+}
+
 /** Stateless Settings screen (Stitch: `aipromptbridge_settings`). Previewable; all behaviour arrives via [callbacks]. */
 @Composable
 fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
@@ -121,7 +172,7 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
     var showResponse by rememberSaveable { mutableStateOf(false) }
     var showClearHistory by rememberSaveable { mutableStateOf(false) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AipbSurface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -135,12 +186,15 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 24.dp),
             ) {
-                // ---- Connection
-                SectionHeader("Connection")
                 val connection = state.connection
+                SettingsHero(connection)
+
+                // ---- Connection
+                SectionHeader("Connection", accent = AipbAccent.Blue)
                 SettingsRow(
                     title = "Connection profiles",
                     icon = AipbIcons.Provider,
+                    accent = AipbAccent.Blue,
                     subtitle = connection?.let {
                         subtitleWithMono(if (it.usingBuiltInDefault) "Built-in default" else it.profileName, it.model)
                     },
@@ -150,6 +204,7 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                 SettingsRow(
                     title = "API keys",
                     icon = AipbIcons.Key,
+                    accent = AipbAccent.Amber,
                     subtitle = connection?.let { KeyEditing.summary(it.keyCount) },
                     subtitleIsError = connection != null && connection.keyCount == 0,
                     onClick = callbacks.onOpenKeys,
@@ -157,13 +212,14 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                 RowDivider()
 
                 // ---- Triggers
-                SectionHeader("Triggers")
+                SectionHeader("Triggers", accent = AipbAccent.Violet)
                 SwitchRow(
                     title = "Text selection menu",
                     subtitle = "Show AIPromptBridge in the menu when you select text in other apps.",
                     checked = state.textMenuEnabled,
                     onCheckedChange = callbacks.onToggleTextMenu,
                     icon = AipbIcons.TextSelection,
+                    accent = AipbAccent.Violet,
                 )
                 RowDivider()
                 when {
@@ -171,47 +227,53 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                         title = "Quick Settings tile",
                         subtitle = "Added. To remove it, edit your Quick Settings tiles.",
                         icon = AipbIcons.Snip,
+                        accent = AipbAccent.Cyan,
                         trailing = { StatusLabel("Added", accent = true) },
                     )
                     state.canRequestTile -> SettingsRow(
                         title = "Quick Settings tile",
                         subtitle = "Start Snip & Ask from the notification shade.",
                         icon = AipbIcons.Snip,
+                        accent = AipbAccent.Cyan,
                         trailing = { TextAction("Add", onClick = callbacks.onAddTile) },
                     )
                     else -> SettingsRow(
                         title = "Quick Settings tile",
                         subtitle = "Open Quick Settings, tap Edit, and drag \"Snip & Ask\" into your tiles.",
                         icon = AipbIcons.Snip,
+                        accent = AipbAccent.Cyan,
                     )
                 }
                 RowDivider()
 
                 // ---- Behaviour
-                SectionHeader("Behavior")
+                SectionHeader("Behavior", accent = AipbAccent.Mint)
                 SettingsRow(
                     title = "Default response mode",
                     subtitle = "Where Snip & Ask sends its result. Text Edit actions choose for themselves.",
                     icon = AipbIcons.Wand,
+                    accent = AipbAccent.Mint,
                     onClick = { showResponse = true },
                     trailing = { RowValue(responseLabel(state.defaultResponse)) },
                 )
                 RowDivider()
 
                 // ---- History
-                SectionHeader("History")
+                SectionHeader("History", accent = AipbAccent.Amber)
                 SwitchRow(
                     title = "Save history",
                     subtitle = "Keep the text of new results on this device. Screenshots are never saved.",
                     checked = state.historyEnabled,
                     onCheckedChange = callbacks.onHistoryEnabledChange,
                     icon = AipbIcons.History,
+                    accent = AipbAccent.Amber,
                 )
                 RowDivider()
                 SettingsRow(
                     title = "Open history",
                     subtitle = "Search, favorite and reopen past results and chats.",
                     icon = AipbIcons.Search,
+                    accent = AipbAccent.Amber,
                     onClick = callbacks.onOpenHistory,
                 )
                 RowDivider()
@@ -219,16 +281,18 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                     title = "Clear history",
                     subtitle = "Delete every saved result and chat from this device.",
                     icon = AipbIcons.Delete,
+                    accent = AipbAccent.Rose,
                     onClick = { showClearHistory = true },
                 )
                 RowDivider()
 
                 // ---- Prompts
-                SectionHeader("Actions")
+                SectionHeader("Actions", accent = AipbAccent.Violet)
                 SettingsRow(
                     title = "Text Edit actions",
                     subtitle = "Edit, add and reorder the actions in the selection sheet.",
                     icon = AipbIcons.Edit,
+                    accent = AipbAccent.Violet,
                     onClick = { callbacks.onOpenActions(ToolId.TEXT_EDIT) },
                 )
                 RowDivider()
@@ -236,6 +300,7 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                     title = "Snip & Ask actions",
                     subtitle = "Edit, add and reorder the actions for captured regions.",
                     icon = AipbIcons.Crop,
+                    accent = AipbAccent.Cyan,
                     onClick = { callbacks.onOpenActions(ToolId.SNIP) },
                 )
                 RowDivider()
@@ -243,23 +308,25 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                     title = "Modifiers",
                     subtitle = "Switches like Shorter or Formal that adjust every text action.",
                     icon = AipbIcons.Tune,
+                    accent = AipbAccent.Mint,
                     onClick = callbacks.onOpenModifiers,
                 )
                 RowDivider()
 
                 // ---- Appearance
-                SectionHeader("Appearance")
+                SectionHeader("Appearance", accent = AipbAccent.Blue)
                 SettingsRow(
                     title = "Theme",
                     subtitle = "System, Light or Dark.",
                     icon = AipbIcons.Palette,
+                    accent = AipbAccent.Blue,
                     onClick = { showTheme = true },
                     trailing = { RowValue(themeLabel(state.themeMode)) },
                 )
                 RowDivider()
 
                 // ---- Tools (what each tool does and whether it is finished)
-                SectionHeader("Tools")
+                SectionHeader("Tools", accent = AipbAccent.Blue)
                 for ((index, tool) in ToolRegistry.all.withIndex()) {
                     if (index > 0) RowDivider()
                     SettingsRow(

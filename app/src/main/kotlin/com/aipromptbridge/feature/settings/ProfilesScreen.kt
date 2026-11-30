@@ -13,11 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.aipromptbridge.AppContainer
@@ -39,11 +37,17 @@ import com.aipromptbridge.core.profile.ProfileField
 import com.aipromptbridge.core.profile.ProfileIssue
 import com.aipromptbridge.core.provider.ProviderDefinition
 import com.aipromptbridge.core.provider.ProviderRegistry
-import com.aipromptbridge.designsystem.ActionChip
+import com.aipromptbridge.designsystem.AipbAccent
 import com.aipromptbridge.designsystem.AipbIcons
 import com.aipromptbridge.designsystem.AipbMono
+import com.aipromptbridge.designsystem.AipbShape
+import com.aipromptbridge.designsystem.AipbSurface
+import com.aipromptbridge.designsystem.AipbTextField
 import com.aipromptbridge.designsystem.AipbTopBar
+import com.aipromptbridge.designsystem.ChoiceChip
 import com.aipromptbridge.designsystem.ConfirmDialog
+import com.aipromptbridge.designsystem.GlassIconButton
+import com.aipromptbridge.designsystem.GlowEmblem
 import com.aipromptbridge.designsystem.PrimaryButton
 import com.aipromptbridge.designsystem.RowDivider
 import com.aipromptbridge.designsystem.SettingsRow
@@ -84,7 +88,7 @@ fun ProfilesContent(
     onEdit: (String) -> Unit,
     onSetActive: (String) -> Unit,
 ) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AipbSurface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -95,20 +99,23 @@ fun ProfilesContent(
                 title = "Connection profiles",
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = onAdd) { Icon(AipbIcons.Add, contentDescription = "Add profile") }
+                    GlassIconButton(AipbIcons.Add, contentDescription = "Add profile", onClick = onAdd, accent = AipbAccent.Blue)
                 },
             )
             when {
                 book == null -> Unit
                 book.profiles.isEmpty() -> Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    GlowEmblem(AipbIcons.Provider, AipbAccent.Blue)
                     Text(
                         "No profiles yet. Until you add one, requests use the built-in default " +
                             "(${providerName(ConnectionProfile.FALLBACK)}, ${ConnectionProfile.FALLBACK.model}).",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
                     PrimaryButton("Add profile", onClick = onAdd, modifier = Modifier.fillMaxWidth())
                 }
@@ -125,6 +132,8 @@ fun ProfilesContent(
                         SettingsRow(
                             title = profile.name,
                             subtitle = subtitleWithMono(providerName(profile), profile.model),
+                            icon = AipbIcons.Provider,
+                            accent = if (active) AipbAccent.Mint else AipbAccent.Blue,
                             onClick = { onEdit(profile.name) },
                             trailing = {
                                 if (active) {
@@ -186,7 +195,7 @@ fun ProfileEditScreen(container: AppContainer, originalName: String?, onDone: ()
 
     val data = loaded
     if (data == null) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        AipbSurface(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding()) {
                 AipbTopBar(title = if (originalName == null) "New profile" else "Edit profile", onBack = onDone)
             }
@@ -283,7 +292,7 @@ private fun ProfileForm(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AipbSurface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -299,14 +308,14 @@ private fun ProfileForm(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                OutlinedTextField(
+                AipbTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Name") },
                     singleLine = true,
                     isError = errorFor(ProfileField.NAME) != null,
                     supportingText = (errorFor(ProfileField.NAME) ?: renameHint(originalName, name))?.let { { Text(it) } },
-                    shape = MaterialTheme.shapes.small,
+                    shape = AipbShape.Field,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -314,11 +323,12 @@ private fun ProfileForm(
                     Text("Provider", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(ProviderRegistry.all, key = { it.id }) { definition ->
-                            ActionChip(
+                            ChoiceChip(
                                 label = definition.displayName,
-                                iconId = "public",
+                                icon = AipbIcons.Provider,
                                 selected = definition.id == providerId,
                                 onClick = { selectProvider(definition) },
+                                accent = AipbAccent.forKey(definition.id),
                             )
                         }
                     }
@@ -327,7 +337,7 @@ private fun ProfileForm(
                     }
                 }
 
-                OutlinedTextField(
+                AipbTextField(
                     value = model,
                     onValueChange = { model = it },
                     label = { Text("Model") },
@@ -335,12 +345,12 @@ private fun ProfileForm(
                     textStyle = AipbMono,
                     isError = errorFor(ProfileField.MODEL) != null,
                     supportingText = errorFor(ProfileField.MODEL)?.let { { Text(it) } },
-                    shape = MaterialTheme.shapes.small,
+                    shape = AipbShape.Field,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
                 if (provider?.requiresBaseUrl == true || showAdvanced) {
-                    OutlinedTextField(
+                    AipbTextField(
                         value = baseUrl,
                         onValueChange = { baseUrl = it },
                         label = { Text(if (provider?.requiresBaseUrl == true) "Base URL" else "Base URL (optional)") },
@@ -350,23 +360,23 @@ private fun ProfileForm(
                         isError = errorFor(ProfileField.BASE_URL) != null,
                         supportingText = (errorFor(ProfileField.BASE_URL) ?: provider?.defaultBaseUrl?.takeIf { it.isNotEmpty() }?.let { "Default: $it" })
                             ?.let { { Text(it) } },
-                        shape = MaterialTheme.shapes.small,
+                        shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
                 if (showAdvanced) {
-                    OutlinedTextField(
+                    AipbTextField(
                         value = keyPool,
                         onValueChange = { keyPool = it },
                         label = { Text("Key pool (optional)") },
                         singleLine = true,
                         textStyle = AipbMono,
                         supportingText = { Text("Empty uses the provider's own keys (${provider?.keyPool ?: providerId}).") },
-                        shape = MaterialTheme.shapes.small,
+                        shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    AipbTextField(
                         value = temperature,
                         onValueChange = { temperature = it },
                         label = { Text("Temperature (optional)") },
@@ -375,10 +385,10 @@ private fun ProfileForm(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         isError = errorFor(ProfileField.TEMPERATURE) != null,
                         supportingText = errorFor(ProfileField.TEMPERATURE)?.let { { Text(it) } },
-                        shape = MaterialTheme.shapes.small,
+                        shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    AipbTextField(
                         value = maxTokens,
                         onValueChange = { maxTokens = it },
                         label = { Text("Max output tokens (optional)") },
@@ -387,10 +397,10 @@ private fun ProfileForm(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = errorFor(ProfileField.MAX_TOKENS) != null,
                         supportingText = errorFor(ProfileField.MAX_TOKENS)?.let { { Text(it) } },
-                        shape = MaterialTheme.shapes.small,
+                        shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    AipbTextField(
                         value = timeout,
                         onValueChange = { timeout = it },
                         label = { Text("Request timeout (seconds)") },
@@ -399,7 +409,7 @@ private fun ProfileForm(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = errorFor(ProfileField.TIMEOUT) != null,
                         supportingText = errorFor(ProfileField.TIMEOUT)?.let { { Text(it) } },
-                        shape = MaterialTheme.shapes.small,
+                        shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

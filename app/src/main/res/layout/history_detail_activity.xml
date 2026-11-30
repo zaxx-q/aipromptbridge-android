@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   History detail (XML + View Binding). Plain platform widgets only; colours come from theme attributes
-  (history_detail_attrs.xml). View Binding generates HistoryDetailActivityBinding from THIS file's name.
+  (history_detail_attrs.xml) and the aurora backdrop is the theme's windowBackground (history_detail_backdrop_*.xml).
+  View Binding generates HistoryDetailActivityBinding from THIS file's name. Views without an id are decoration.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/historyDetailSurface"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
@@ -16,28 +16,28 @@
         android:layout_height="64dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="4dp"
+        android:paddingStart="12dp"
         android:paddingEnd="16dp">
 
         <ImageButton
             android:id="@+id/history_detail_back"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/history_detail_icon_button"
             android:contentDescription="@string/history_detail_back"
             android:src="@drawable/history_detail_ic_back" />
 
         <TextView
+            style="@style/HistoryDetailHeading"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:accessibilityHeading="true"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/history_detail_screen_title"
-            android:textColor="?attr/historyDetailOnSurface"
-            android:textSize="20sp" />
+            android:textSize="22sp" />
     </LinearLayout>
 
     <!-- Everything below the top bar scrolls; the three buttons stay at the bottom. -->
@@ -65,8 +65,8 @@
 
                 <ImageView
                     android:id="@+id/history_detail_icon"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/history_detail_ic_text" />
 
@@ -79,83 +79,118 @@
 
                     <TextView
                         android:id="@+id/history_detail_title"
+                        style="@style/HistoryDetailTitle"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="?attr/historyDetailOnSurface"
-                        android:textSize="20sp" />
+                        android:layout_height="wrap_content" />
 
                     <TextView
                         android:id="@+id/history_detail_tool"
+                        style="@style/HistoryDetailCaption"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="?attr/historyDetailOnSurfaceVariant"
-                        android:textSize="14sp" />
+                        android:layout_height="wrap_content" />
 
                     <TextView
                         android:id="@+id/history_detail_date"
+                        style="@style/HistoryDetailCaption"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="?attr/historyDetailOnSurfaceVariant"
-                        android:textSize="14sp" />
+                        android:layout_height="wrap_content" />
                 </LinearLayout>
             </LinearLayout>
 
             <CheckBox
                 android:id="@+id/history_detail_favorite"
+                style="@style/HistoryDetailBody"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/history_detail_favorite_pill"
                 android:button="@drawable/history_detail_favorite"
                 android:buttonTint="@null"
                 android:minHeight="48dp"
-                android:paddingStart="12dp"
-                android:text="@string/history_detail_favorite"
-                android:textColor="?attr/historyDetailOnSurface"
-                android:textSize="16sp" />
+                android:paddingStart="14dp"
+                android:paddingEnd="20dp"
+                android:text="@string/history_detail_favorite" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:accessibilityHeading="true"
-                android:letterSpacing="0.08"
-                android:text="@string/history_detail_input_label"
-                android:textAllCaps="true"
-                android:textColor="?attr/historyDetailOnSurfaceVariant"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/history_detail_input"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/history_detail_panel"
-                android:padding="12dp"
-                android:textColor="?attr/historyDetailOnSurface"
-                android:textIsSelectable="true"
-                android:textSize="16sp" />
-
-            <TextView
+            <!-- Section label: signal dot, label, fading hairline -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:accessibilityHeading="true"
-                android:letterSpacing="0.08"
-                android:text="@string/history_detail_output_label"
-                android:textAllCaps="true"
-                android:textColor="?attr/historyDetailOnSurfaceVariant"
-                android:textSize="12sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:background="@drawable/history_detail_dot_violet"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    style="@style/HistoryDetailLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/history_detail_input_label" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/history_detail_rule"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/history_detail_input"
+                style="@style/HistoryDetailBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/history_detail_panel"
+                android:padding="16dp"
+                android:textIsSelectable="true" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:background="@drawable/history_detail_dot_mint"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    style="@style/HistoryDetailLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:accessibilityHeading="true"
+                    android:text="@string/history_detail_output_label" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/history_detail_rule"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/history_detail_output"
+                style="@style/HistoryDetailBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/history_detail_panel"
-                android:padding="12dp"
-                android:textColor="?attr/historyDetailOnSurface"
-                android:textIsSelectable="true"
-                android:textSize="16sp" />
+                android:padding="16dp"
+                android:textIsSelectable="true" />
         </LinearLayout>
     </ScrollView>
 
@@ -168,43 +203,40 @@
 
         <Button
             android:id="@+id/history_detail_copy"
+            style="@style/HistoryDetailButtonText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:background="@drawable/history_detail_button_filled"
-            android:minHeight="48dp"
+            android:minHeight="52dp"
             android:stateListAnimator="@null"
             android:text="@string/history_detail_copy"
-            android:textAllCaps="false"
-            android:textColor="?attr/historyDetailOnAccent"
-            android:textSize="14sp" />
+            android:textColor="@color/history_detail_on_brand" />
 
         <Button
             android:id="@+id/history_detail_share"
+            style="@style/HistoryDetailButtonText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:background="@drawable/history_detail_button_tonal"
-            android:minHeight="48dp"
+            android:minHeight="52dp"
             android:stateListAnimator="@null"
             android:text="@string/history_detail_share"
-            android:textAllCaps="false"
-            android:textColor="?attr/historyDetailOnSurface"
-            android:textSize="14sp" />
+            android:textColor="?attr/historyDetailOnSurface" />
 
         <Button
             android:id="@+id/history_detail_delete"
+            style="@style/HistoryDetailButtonText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:background="@drawable/history_detail_button_tonal"
-            android:minHeight="48dp"
+            android:background="@drawable/history_detail_button_danger"
+            android:minHeight="52dp"
             android:stateListAnimator="@null"
             android:text="@string/history_detail_delete"
-            android:textAllCaps="false"
-            android:textColor="?attr/historyDetailError"
-            android:textSize="14sp" />
+            android:textColor="?attr/historyDetailError" />
     </LinearLayout>
 </LinearLayout>

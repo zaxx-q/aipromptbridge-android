@@ -134,7 +134,7 @@ The following stretch enhancements are parked for future releases:
 1. **Interactive Selection Handles** (`feature/snip/RegionSelector.kt`): Add corner and edge touch handles to resize the crop box after the initial drag gesture.
 2. **Downscale Large Snip Crops** (`feature/snip/SnipViewModel.kt`): Automatically downscale high-resolution crops before Base64 encoding to optimize memory and API latency.
 3. **Rich Markdown Rendering** (`feature/snip/SnipSheet.kt`): Render formatted Markdown for Snip action responses instead of plain text.
-4. **Bundled Font Files** (`designsystem/Type.kt`): Drop standalone Roboto Flex and JetBrains Mono `.ttf` files into `res/font/` (the app currently falls back cleanly to system Roboto and Monospace).
+4. **Monospace Font File** (`designsystem/Type.kt`): Manrope and Inter are bundled as variable fonts in `res/font/`; the monospace face (pixel sizes, model ids) still uses the system monospace. Bundle a mono family such as JetBrains Mono if you want it to match on every device.
 5. **Streaming Responses (SSE)** (`data/UrlConnectionTransport.kt`): Add Server-Sent Events parsing to `HttpTransport` for token-by-token real-time streaming in Chat mode.
 6. **Provider Parameter Updates**: Support newer OpenAI `max_completion_tokens` parameter and Gemini `thinkingConfig`.
 7. **Biometric Gate** (`data/KeystoreSecretCipher.kt`): Option to enforce biometric authentication (`setUserAuthenticationRequired(true)`) before decrypting stored API keys.
@@ -154,7 +154,7 @@ The History detail screen (`HistoryDetailActivity`) is the **only** XML screen. 
 - [ ] The package `app/src/main/kotlin/com/aipromptbridge/feature/history/xml/` (only `HistoryDetailActivity.kt`).
 - [ ] `app/src/main/res/layout/history_detail_activity.xml`.
 - [ ] `app/src/main/res/drawable/history_detail_*.xml` (icons, panel, button backgrounds, favorite selector).
-- [ ] `app/src/main/res/values/history_detail_{attrs,colors,strings,themes}.xml` and `values-night/history_detail_themes.xml`.
+- [ ] `app/src/main/res/values/history_detail_{attrs,colors,strings,styles,themes}.xml` and `values-night/history_detail_themes.xml`.
 - [ ] The `HistoryDetailActivity` `<activity>` block in `AndroidManifest.xml`.
 - [ ] `viewBinding = true` (and its comment) in `app/build.gradle.kts`.
 

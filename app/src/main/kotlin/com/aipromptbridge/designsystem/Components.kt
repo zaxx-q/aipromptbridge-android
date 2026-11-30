@@ -1,46 +1,50 @@
 package com.aipromptbridge.designsystem
 
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -62,11 +66,70 @@ import com.aipromptbridge.core.diff.DiffKind
 import com.aipromptbridge.core.diff.DiffSegment
 
 /*
- * Shared building blocks. Rules (from DESIGN.md): 48dp minimum touch targets, 12dp control corners,
- * no gradients/glow/blur, no cards inside cards, accent colour only for primary action / selected state.
+ * Shared building blocks of the "Signal Glass" look (see Color.kt / Effects.kt). Rules kept from the original system:
+ * 48dp minimum touch targets, state is never colour-only (selected / toggleable semantics), panels never nest.
+ * What changed: capsules instead of 12dp rounded rects, glass instead of flat tonal fills, and the brand gradient for
+ * primary actions and selected states.
  */
 
-/** One-tap action chip (the "Modifier Bar" in the Stitch design — really an ACTION bar, see PromptAction). */
+/** Shared body of the chips: gradient capsule when selected, tinted glass capsule otherwise. */
+@Composable
+private fun ChipBody(
+    label: String,
+    icon: ImageVector?,
+    selected: Boolean,
+    enabled: Boolean,
+    accent: Color,
+    toggle: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val x = Aipb.extra
+    val cs = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val labelColor = when {
+        !enabled -> cs.onSurface.copy(alpha = 0.38f)
+        selected -> x.onBrand
+        else -> cs.onSurface
+    }
+    val iconColor = when {
+        !enabled || selected -> labelColor
+        accent != Color.Unspecified -> accent
+        else -> cs.onSurfaceVariant
+    }
+    val look = if (selected) {
+        Modifier.brandSurface(enabled = enabled, shape = AipbShape.Pill, glow = false)
+    } else {
+        Modifier.clip(AipbShape.Pill).glassSurface(AipbShape.Pill, tint = accent)
+    }
+    Row(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .pressScale(source)
+            .then(look)
+            .clickable(interactionSource = source, indication = LocalIndication.current, enabled = enabled, onClick = onClick)
+            .semantics {
+                // Colour alone must not carry the state: tell TalkBack too.
+                if (toggle) {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(selected)
+                } else {
+                    this.selected = selected
+                }
+            }
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = labelColor, maxLines = 1)
+    }
+}
+
+/**
+ * One-tap action chip (the action bar of the edit sheet). Each action gets a stable signal hue from its icon id, so the
+ * bar is colourful but consistent; the current/selected chip becomes a brand-gradient capsule.
+ */
 @Composable
 fun ActionChip(
     label: String,
@@ -78,40 +141,15 @@ fun ActionChip(
     /** true = this chip is an on/off switch (modifiers); false = a one-tap action that can be "current". */
     toggle: Boolean = false,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) colors.primary else colors.surfaceContainer,
-        contentColor = if (selected) colors.onPrimary else colors.onSurface,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .semantics {
-                // Colour alone must not carry the state: tell TalkBack too.
-                if (toggle) {
-                    role = Role.Checkbox
-                    toggleableState = ToggleableState(selected)
-                } else {
-                    this.selected = selected
-                }
-            },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(AipbIcons.byId(iconId), contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
-    }
+    val accent = Aipb.extra.accent(AipbAccent.forKey(iconId))
+    ChipBody(label, AipbIcons.byId(iconId), selected, enabled, accent, toggle, onClick, modifier)
 }
 
 /**
- * A filter chip with the same shape and colours as [ActionChip], but a plain-text label and an optional leading [icon]
+ * A filter chip with the same look as [ActionChip], but a plain-text label and an optional leading [icon]
  * (an [ImageVector] straight from [AipbIcons]). [selected] is announced as the selected state, for a single choice
  * among several (All / Text / Snip / Chat); set [toggle] for an independent on/off chip such as "Favorites".
+ * [accent] tints the unselected chip with a signal hue.
  */
 @Composable
 fun ChoiceChip(
@@ -121,37 +159,14 @@ fun ChoiceChip(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     toggle: Boolean = false,
+    accent: AipbAccent? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) colors.primary else colors.surfaceContainer,
-        contentColor = if (selected) colors.onPrimary else colors.onSurface,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .semantics {
-                if (toggle) {
-                    role = Role.Checkbox
-                    toggleableState = ToggleableState(selected)
-                } else {
-                    this.selected = selected
-                }
-            },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
-    }
+    val tint = if (accent != null) Aipb.extra.accent(accent) else Color.Unspecified
+    ChipBody(label, icon, selected, true, tint, toggle, onClick, modifier)
 }
 
 /**
- * 48dp icon button with an on/off state (accent fill when on). [stateText] is what TalkBack reads after the label,
+ * 48dp icon button with an on/off state (brand gradient when on). [stateText] is what TalkBack reads after the label,
  * e.g. "2 on", so the state is not conveyed by colour alone.
  */
 @Composable
@@ -163,30 +178,65 @@ fun ToggleIconButton(
     modifier: Modifier = Modifier,
     stateText: String? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = if (checked) colors.primary else colors.surfaceContainer,
-        contentColor = if (checked) colors.onPrimary else colors.onSurfaceVariant,
+    val x = Aipb.extra
+    val cs = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val look = if (checked) {
+        Modifier.brandSurface(enabled = true, shape = CircleShape, glow = false)
+    } else {
+        Modifier.clip(CircleShape).glassSurface(CircleShape)
+    }
+    Box(
         modifier = modifier
             .size(48.dp)
+            .pressScale(source)
+            .then(look)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .semantics {
                 contentDescription = label
                 role = Role.Checkbox
                 toggleableState = ToggleableState(checked)
                 if (stateText != null) stateDescription = stateText
             },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null)
-        }
+        Icon(icon, contentDescription = null, tint = if (checked) x.onBrand else cs.onSurfaceVariant)
     }
 }
 
 data class ToggleOption(val label: String, val iconId: String? = null)
 
-/** Segmented toggle (Edit | Chat, Show | Copy | Share). */
+@Composable
+private fun Segment(option: ToggleOption, selected: Boolean, onClick: () -> Unit) {
+    val x = Aipb.extra
+    val cs = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val look = if (selected) {
+        Modifier.brandSurface(enabled = true, shape = AipbShape.Pill, glow = false)
+    } else {
+        Modifier.clip(AipbShape.Pill)
+    }
+    val color = if (selected) x.onBrand else cs.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp) // each segment is its own touch target
+            .pressScale(source)
+            .then(look)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
+            .semantics {
+                role = Role.RadioButton
+                this.selected = selected
+            }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        option.iconId?.let { Icon(AipbIcons.byId(it), contentDescription = null, tint = color, modifier = Modifier.size(18.dp)) }
+        Text(option.label, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
+    }
+}
+
+/** Segmented toggle (Edit | Chat, Show | Copy | Share): a glass track with a gradient capsule on the selected segment. */
 @Composable
 fun SegmentedToggle(
     options: List<ToggleOption>,
@@ -194,87 +244,129 @@ fun SegmentedToggle(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.small
     Row(
         modifier = modifier
-            .clip(shape)
-            .background(colors.surfaceContainer)
-            .border(1.dp, colors.outlineVariant, shape)
+            .clip(AipbShape.Pill)
+            .glassSurface(AipbShape.Pill, strong = true)
             .padding(horizontal = 4.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEachIndexed { index, option ->
-            val selected = index == selectedIndex
-            Surface(
-                onClick = { onSelect(index) },
-                shape = shape,
-                color = if (selected) colors.primary else Color.Transparent,
-                contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
-                modifier = Modifier
-                    .heightIn(min = 48.dp) // each segment is its own touch target
-                    .semantics {
-                        role = Role.RadioButton
-                        this.selected = selected
-                    },
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    option.iconId?.let { Icon(AipbIcons.byId(it), contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    Text(option.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                }
-            }
+            Segment(option, selected = index == selectedIndex, onClick = { onSelect(index) })
         }
     }
 }
 
+/** Brand-gradient capsule with a glow: THE primary action of a screen or sheet. */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, iconId: String? = null, enabled: Boolean = true) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.heightIn(min = 52.dp),
+    val x = Aipb.extra
+    val source = remember { MutableInteractionSource() }
+    val color = if (enabled) x.onBrand else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    Row(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .pressScale(source)
+            .brandSurface(enabled = enabled)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         iconId?.let {
-            Icon(AipbIcons.byId(it), contentDescription = null, modifier = Modifier.size(20.dp))
-            Box(Modifier.size(8.dp))
+            Icon(AipbIcons.byId(it), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
     }
 }
 
+/** Glass capsule for secondary actions. [accent] tints the glass and the icon with a signal hue. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
-    FilledTonalButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        modifier = modifier.heightIn(min = 52.dp),
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    accent: AipbAccent? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    val tint = if (accent != null) Aipb.extra.accent(accent) else Color.Unspecified
+    val source = remember { MutableInteractionSource() }
+    val color = if (enabled) cs.onSurface else cs.onSurface.copy(alpha = 0.38f)
+    val iconColor = when {
+        !enabled -> color
+        tint != Color.Unspecified -> tint
+        else -> cs.onSurfaceVariant
+    }
+    Row(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .pressScale(source)
+            .clip(AipbShape.Pill)
+            .glassSurface(AipbShape.Pill, strong = true, tint = tint)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         icon?.let {
-            Icon(it, contentDescription = null, modifier = Modifier.size(20.dp))
-            Box(Modifier.size(8.dp))
+            Icon(it, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
     }
 }
 
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, destructive: Boolean = false) {
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) {
+    TextButton(onClick = onClick, shape = AipbShape.Pill, modifier = modifier.heightIn(min = 48.dp)) {
         Text(
             text,
             style = MaterialTheme.typography.labelLarge,
             color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             maxLines = 1,
+        )
+    }
+}
+
+/** Round gradient send button used inside [InstructionField]; flat and quiet while there is nothing to send. */
+@Composable
+private fun SendButton(onClick: () -> Unit, enabled: Boolean) {
+    val x = Aipb.extra
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(40.dp)
+            .pressScale(source)
+            .brandSurface(enabled = enabled, shape = CircleShape, glow = false)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            AipbIcons.Send,
+            contentDescription = "Send",
+            tint = if (enabled) x.onBrand else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         )
     }
 }
@@ -289,41 +381,38 @@ fun InstructionField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    OutlinedTextField(
+    AipbTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
-        shape = MaterialTheme.shapes.small,
+        shape = AipbShape.Pill,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { if (value.isNotBlank()) onSend() }),
-        trailingIcon = {
-            FilledIconButton(
-                onClick = onSend,
-                enabled = enabled && value.isNotBlank(),
-                shape = MaterialTheme.shapes.small,
-            ) {
-                Icon(AipbIcons.Send, contentDescription = "Send")
-            }
-        },
+        trailingIcon = { SendButton(onClick = onSend, enabled = enabled && value.isNotBlank()) },
     )
 }
 
-/** Tonal panel used for the selected-text preview and results. Panels never nest. */
+/**
+ * Glass panel for the selected-text preview and results. Panels never nest. [accent] adds a faint wash of a signal hue
+ * from the top-left corner (violet for text results, cyan for snip results...).
+ */
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
+fun Panel(modifier: Modifier = Modifier, accent: AipbAccent? = null, content: @Composable ColumnScope.() -> Unit) {
+    val tint = if (accent != null) Aipb.extra.accent(accent) else Color.Unspecified
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .glassSurface(AipbShape.Panel, tint = tint)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
 
-/** Result text with changes marked: insertions on highlighter yellow, deletions struck through in muted red. */
+/** Result text with changes marked: insertions on a mint wash, deletions struck through in rose. */
 @Composable
 fun DiffText(segments: List<DiffSegment>, modifier: Modifier = Modifier) {
     val extra = Aipb.extra
@@ -339,15 +428,17 @@ fun DiffText(segments: List<DiffSegment>, modifier: Modifier = Modifier) {
     Text(annotated, style = MaterialTheme.typography.bodyLarge, modifier = modifier)
 }
 
-/** Loading placeholder: three pulsing lines. */
+/** Loading placeholder: three lines with a violet shimmer sweeping across them (static when animations are off). */
 @Composable
 fun SkeletonLines(modifier: Modifier = Modifier) {
+    val x = Aipb.extra
+    val motion = rememberAmbientMotion()
     val transition = rememberInfiniteTransition(label = "skeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "skeleton-alpha",
+    val sweep = transition.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing)),
+        label = "skeleton-sweep",
     )
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(1f, 0.92f, 0.6f).forEach { fraction ->
@@ -356,47 +447,105 @@ fun SkeletonLines(modifier: Modifier = Modifier) {
                     .fillMaxWidth(fraction)
                     .height(14.dp)
                     .clip(RoundedCornerShape(7.dp))
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha)),
+                    .background(x.hairline)
+                    .drawBehind {
+                        val center = size.width * (if (motion) sweep.value else 0.5f)
+                        drawRect(
+                            Brush.horizontalGradient(
+                                listOf(x.violet.copy(alpha = 0f), x.violet.copy(alpha = 0.38f), x.violet.copy(alpha = 0f)),
+                                startX = center - size.width * 0.35f,
+                                endX = center + size.width * 0.35f,
+                            ),
+                        )
+                    },
             )
         }
     }
 }
 
-/** Small pill showing the active connection profile; model ids are measurements, hence monospace. */
+/** Small capsule showing the active connection profile; model ids are measurements, hence monospace. */
 @Composable
 fun ProfileChip(text: String, modifier: Modifier = Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.heightIn(min = 40.dp),
+    Row(
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .glassSurface(AipbShape.Pill, strong = true)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
-            Text(text, style = AipbMono, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        PulseDot(Aipb.extra.accent(AipbAccent.Blue), pulsing = false, dotSize = 6.dp)
+        Text(text, style = AipbMono, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** Standard bottom sheet used by TextEdit and Snip: 28dp top corners, themed scrim, IME + nav bar aware. */
+/**
+ * Floating action capsule: brand gradient, glow and a travelling glint. [text] is always shown (an extended FAB),
+ * so there is no icon-only target to describe.
+ */
+@Composable
+fun AipbExtendedFab(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val x = Aipb.extra
+    val source = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .pressScale(source)
+            .brandSurface(enabled = true)
+            .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
+            .glintRing(cornerRadius = 28.dp)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = x.onBrand, modifier = Modifier.size(22.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = x.onBrand, maxLines = 1)
+    }
+}
+
+/**
+ * Standard bottom sheet used by TextEdit and Snip: 28dp top corners, an opaque dark surface (text contrast does not
+ * depend on what is behind it) with a faint aurora at the top and a bright rim line, themed scrim, IME + nav bar aware.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AipbBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val x = Aipb.extra
+    val cs = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        modifier = Modifier.border(
+            width = 1.dp,
+            brush = Brush.verticalGradient(0f to x.rimLight, 0.12f to x.glassEdge, 1f to x.hairline),
+            shape = SheetShape,
+        ),
         sheetState = sheetState,
         shape = SheetShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        scrimColor = Aipb.extra.scrim,
+        containerColor = cs.surfaceContainerLowest,
+        contentColor = cs.onSurface,
+        scrimColor = x.scrim,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .drawBehind {
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(x.auroraA, x.auroraA.copy(alpha = 0f)),
+                            center = Offset(size.width * 0.15f, 0f),
+                            radius = size.width * 0.8f,
+                        ),
+                    )
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(x.auroraB, x.auroraB.copy(alpha = 0f)),
+                            center = Offset(size.width * 0.95f, 0f),
+                            radius = size.width * 0.6f,
+                        ),
+                    )
+                }
                 .navigationBarsPadding()
                 .imePadding(),
         ) {

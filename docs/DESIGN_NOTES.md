@@ -1,22 +1,36 @@
 # Design notes (Design system and implementation)
 
-The design system implementation is centralized in `app/src/main/kotlin/com/aipromptbridge/designsystem/` (`Color.kt`, `Type.kt`, `Shape.kt`, `Theme.kt`, `AipbIcons.kt`, `Components.kt`, `ListComponents.kt`).
+The design system implementation is centralized in `app/src/main/kotlin/com/aipromptbridge/designsystem/` (`Color.kt`, `Type.kt`, `Shape.kt`, `Theme.kt`, `AipbIcons.kt`, `Components.kt`, `ListComponents.kt`, `Inputs.kt`, `Effects.kt`, `Circuit.kt`).
 
-Direction: **"copy editor's blue pencil"**: calm, precise, quick. Cool paper-tinted neutrals, near-navy ink (never pure black), ONE cobalt accent (`#2447E0` light / `#8EA3FF` dark) used only for primary actions, selected states, and focus. Insertions = highlighter yellow, deletions = struck muted red.
+Direction: **"Signal Glass"** (replaces the earlier "copy editor's blue pencil" look). The reference was a dark, luminous "circuit theater": near-black canvas, glass panels, soft light, a hero that shows a system working. It is adapted rather than copied (no brand, copy, or layout of the reference is reused), and made warmer and more alive:
+
+- **Six signal hues with a meaning** instead of one accent: violet = text edit / brand, cyan = snip, mint = chat / success, amber = keys / history / favorites, rose = destructive / errors, blue = system / connection. A row's icon chip, section dot and switch glow all take the hue of what the row is about.
+- **Brand gradient** (violet `#6B3DF5` to blue `#4263F0`) on primary buttons, selected chips and the switch on-state. White labels on it (5.8:1 / 4.9:1).
+- **Glass surfaces**: translucent fill lit from the top, hairline edge, brighter rim on the top edge. Never nested.
+- **Aurora backdrop**: three slowly drifting colour blobs plus two faint vertical construction lines at the 16 dp margins, behind every screen.
+- **A hero that tells the truth**: the Settings home shows `BridgeScene` (selection, snip, chat and history nodes wired to a central bridge module, with pulses travelling along the traces) above a status pill generated from the real connection state ("Ready · model · N keys", "Add an API key to get started"). Empty states use `GlowEmblem`.
+- **Type**: Manrope headings, Inter body, both bundled variable fonts (SIL OFL 1.1; licences in `docs/fonts/`, about 400 KB total). Headings use a light-to-blue gradient with a faint glow (`AipbTitle`).
+- **Light theme** ("daylight") keeps the same structure: lavender-white canvas, white glass, deeper hues (all of them 4.5:1 or better on the canvas).
+
+Palette values live in `Color.kt` (`LightColors` / `DarkColors` for Material, `AipbExtraColors` for hues, glass, brand, aurora). `tools/contrast_audit.py` checks them, including text on glass over the strongest part of the aurora.
 
 ## Screen implementation status
+The Signal Glass restyle was written in an environment without the Android SDK or Maven access, so **none of it has been compiled or run on a device yet**. Earlier "verified on device" statuses applied to the previous look.
+
 | Feature area | Implemented in | Status |
 |---|---|---|
-| Text Edit (idle selection) | `feature/textedit/TextEditSheet.kt` (`SelectionPreview`, `ActionBar`) | done, verified on device |
-| Text Edit (loading & result) | `LoadingBlock`, `ResultBlock` (with read-only copy fallback) | done, verified on device |
-| Chat mode (expanded conversation) | `feature/textedit/ChatViewModel.kt`, `TextEditSheet.kt` | done, verified on device |
-| Dark theme | `DarkColors` in `designsystem/Color.kt` | done, verified on device |
-| Screen snip (region selector) | `feature/snip/RegionSelector.kt`, `SnipActivity.kt` | done, verified on device |
-| Snip action sheet | `feature/snip/SnipSheet.kt` | done, verified on device |
-| Settings & security | `feature/settings/SettingsScreen.kt`, `ProfilesScreen.kt`, `KeysScreen.kt` | done, verified on device |
-| Actions & prompt editor | `feature/prompteditor/ActionsScreen.kt` | done, verified on device |
-| Action editor | `feature/prompteditor/ActionEditScreen.kt` (custom icon picker, system prompt) | done, verified on device |
-| Modifiers editor | `feature/prompteditor/ModifiersScreen.kt` | done, verified on device |
+| Text Edit (idle selection) | `feature/textedit/TextEditSheet.kt` (`SelectionPreview`, `ActionBar`) | restyled (Signal Glass), not yet compiled |
+| Text Edit (loading & result) | `LoadingBlock`, `ResultBlock` (with read-only copy fallback) | restyled, not yet compiled |
+| Chat mode (expanded conversation) | `feature/textedit/ChatViewModel.kt`, `TextEditSheet.kt` | restyled (tinted user bubble, mint-ruled replies), not yet compiled |
+| Dark theme | `DarkColors` in `designsystem/Color.kt` | now the hero theme; contrast audit passes |
+| Screen snip (region selector) | `feature/snip/RegionSelector.kt`, `SnipActivity.kt` | restyled (cyan frame, forced dark overlay), not yet compiled |
+| Snip action sheet | `feature/snip/SnipSheet.kt` | restyled, not yet compiled |
+| Settings & security | `feature/settings/SettingsScreen.kt`, `ProfilesScreen.kt`, `KeysScreen.kt` | restyled (hero, hued sections), not yet compiled |
+| Actions & prompt editor | `feature/prompteditor/ActionsScreen.kt` | restyled, not yet compiled |
+| Action editor | `feature/prompteditor/ActionEditScreen.kt` (custom icon picker, system prompt) | restyled, not yet compiled |
+| Modifiers editor | `feature/prompteditor/ModifiersScreen.kt` | restyled, not yet compiled |
+| History list | `feature/history/HistoryScreen.kt` | restyled (kind-hued rows, glow empty states), not yet compiled |
+| History detail (XML) | `res/layout/history_detail_activity.xml`, `res/drawable/history_detail_*` | restyled with platform resources only, not yet compiled |
 
 ## Specific non-standard elements omitted from implementation
 - Fake mock status text ("Region #04", "Buffered", "Selection area: 68% of screen", "Jinja2 Ready", "Engine Ready", "ANDROID 14 IPC BINDER", "Tone Calibration" timestamp).
@@ -33,6 +47,7 @@ Direction: **"copy editor's blue pencil"**: calm, precise, quick. Cool paper-tin
 - Snip "Continue in chat" transition (passes the cropped screenshot bitmap into a multi-turn chat session).
 
 ## Rules
-12 dp corners on controls, 28 dp top corners on sheets, 48 dp touch targets, type scale 24/20/16/14, Roboto (monospace only for pixel sizes / model ids),
+Glass panels 16 dp, fields 14 dp, chips 12 dp, capsule buttons, 28 dp top corners on sheets and dialogs, 48 dp touch targets, type scale 24/20/16/14 in Manrope (headings) and Inter (body), monospace only for pixel sizes / model ids,
 Material icons (no emoji — the original desktop app used emoji icons; they are mapped to icon ids by `tools/generate_default_prompts.py`),
-no gradients/glow/blur, no cards inside cards.
+no cards inside cards. Gradient, glow and blur are allowed only through the helpers in `Effects.kt` / `Circuit.kt`, and every hue keeps one meaning (table in `AGENTS.md`).
+Motion respects the system animation setting (`rememberAmbientMotion()`).

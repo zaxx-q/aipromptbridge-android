@@ -70,11 +70,12 @@ Layar: **Detail History**. File: `res/layout/history_detail_activity.xml`.
 
 | View | Baris | Fungsi di layar |
 |---|---|---|
-| `TextView` | `:30`, `:80`, `:87`, `:94`, `:116`, `:127`, `:138`, `:149` | Judul layar, aksi, nama tool, tanggal, label dan isi **Input** / **Output** (bisa dipilih/disalin). |
-| `ImageView` | `:66` | Ikon jenis entri (Text / Snip / Chat), diganti dari kode lewat `iconFor(kind)`. |
-| `CheckBox` | `:103` | **Favorite** (bintang). |
-| `Button` | `:169` Copy, `:182` Share, `:196` Delete | Tiga aksi di bagian bawah. |
+| `TextView` | `:30`, `:80`, `:86`, `:92`, `:128`, `:145`, `:168`, `:185` | Judul layar, aksi, nama tool, tanggal, label dan isi **Input** / **Output** (bisa dipilih/disalin). |
+| `ImageView` | `:66` | Ubin kaca dengan ikon jenis entri (Text / Snip / Chat, tiap jenis punya warna sendiri), diganti dari kode lewat `iconFor(kind)`. |
+| `CheckBox` | `:100` | **Favorite** (bintang). |
+| `Button` | `:204` Copy, `:216` Share, `:229` Delete | Tiga aksi di bagian bawah. |
 | `ImageButton` | `:22` | Tombol kembali. |
+| `View` (dekoratif) | `:122`, `:136`, `:162`, `:176` | Titik warna dan garis tipis di label bagian *Input* / *Output*; tanpa id, tidak dipakai di kode. |
 
 `EditText` tidak dipakai di layar XML karena memang tidak natural di sana (kolom pencarian ada di layar daftar yang memakai Compose).
 
@@ -86,8 +87,8 @@ File yang sama: `res/layout/history_detail_activity.xml`
 
 | ViewGroup | Baris | Peran |
 |---|---|---|
-| `LinearLayout` (vertikal, root) | `:6` | Susunan utama: bilah atas, area gulir, bilah aksi. |
-| `LinearLayout` (horizontal) | `:14`, `:60`, `:163` | Bilah atas; header ikon + teks; baris tiga tombol. |
+| `LinearLayout` (vertikal, root) | `:7` | Susunan utama: bilah atas, area gulir, bilah aksi. |
+| `LinearLayout` (horizontal) | `:14`, `:60`, `:115`, `:155`, `:198` | Bilah atas; header ikon + teks; dua label bagian (titik warna + judul + garis); baris tiga tombol. |
 | `ScrollView` | `:44` | Isi layar bisa digulir. |
 
 `ConstraintLayout` **sengaja tidak dipakai**: itu library terpisah (`androidx.constraintlayout`) dan keputusan pemilik proyek adalah tidak menambah dependensi runtime baru. `LinearLayout` dan `ScrollView` adalah bagian dari platform Android.

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text styles for the History detail screen. Same fonts as the Compose screens (Manrope headings, Inter body, both bundled
+     variable fonts); the weight is set through the 'wght' axis. Plain platform styles, no Material Components. -->
+<resources>
+    <style name="HistoryDetailHeading" parent="">
+        <item name="android:fontFamily">@font/manrope_variable</item>
+        <item name="android:fontVariationSettings">\'wght\' 700</item>
+        <item name="android:textColor">?attr/historyDetailHeading</item>
+        <item name="android:shadowColor">?attr/historyDetailHeadingGlow</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">0</item>
+        <item name="android:shadowRadius">14</item>
+    </style>
+
+    <style name="HistoryDetailTitle" parent="">
+        <item name="android:fontFamily">@font/manrope_variable</item>
+        <item name="android:fontVariationSettings">\'wght\' 600</item>
+        <item name="android:textColor">?attr/historyDetailOnSurface</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+
+    <style name="HistoryDetailBody" parent="">
+        <item name="android:fontFamily">@font/inter_variable</item>
+        <item name="android:fontVariationSettings">\'wght\' 400</item>
+        <item name="android:textColor">?attr/historyDetailOnSurface</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <style name="HistoryDetailCaption" parent="">
+        <item name="android:fontFamily">@font/inter_variable</item>
+        <item name="android:fontVariationSettings">\'wght\' 400</item>
+        <item name="android:textColor">?attr/historyDetailOnSurfaceVariant</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="HistoryDetailLabel" parent="">
+        <item name="android:fontFamily">@font/inter_variable</item>
+        <item name="android:fontVariationSettings">\'wght\' 600</item>
+        <item name="android:textColor">?attr/historyDetailOnSurfaceVariant</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.1</item>
+    </style>
+
+    <style name="HistoryDetailButtonText" parent="">
+        <item name="android:fontFamily">@font/inter_variable</item>
+        <item name="android:fontVariationSettings">\'wght\' 600</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+</resources>

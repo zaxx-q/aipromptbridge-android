@@ -15,8 +15,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -43,9 +42,17 @@ import com.aipromptbridge.core.keys.KeyEntry
 import com.aipromptbridge.core.profile.ProfileEditing
 import com.aipromptbridge.core.profile.ProfileResolver
 import com.aipromptbridge.core.provider.ProviderRegistry
+import com.aipromptbridge.designsystem.Aipb
+import com.aipromptbridge.designsystem.AipbAccent
 import com.aipromptbridge.designsystem.AipbIcons
+import com.aipromptbridge.designsystem.AipbShape
+import com.aipromptbridge.designsystem.AipbSurface
+import com.aipromptbridge.designsystem.AipbTextField
+import com.aipromptbridge.designsystem.AipbTitle
 import com.aipromptbridge.designsystem.AipbTopBar
 import com.aipromptbridge.designsystem.ConfirmDialog
+import com.aipromptbridge.designsystem.GlowEmblem
+import com.aipromptbridge.designsystem.dialogRim
 import com.aipromptbridge.designsystem.PrimaryButton
 import com.aipromptbridge.designsystem.RowDivider
 import com.aipromptbridge.designsystem.SettingsRow
@@ -78,7 +85,7 @@ fun loadKeyPoolRows(container: AppContainer): List<KeyPoolRow> {
 
 @Composable
 fun ApiKeysContent(rows: List<KeyPoolRow>?, onBack: () -> Unit, onOpenPool: (String) -> Unit) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AipbSurface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -99,6 +106,7 @@ fun ApiKeysContent(rows: List<KeyPoolRow>?, onBack: () -> Unit, onOpenPool: (Str
                     SettingsRow(
                         title = row.title,
                         icon = AipbIcons.Key,
+                        accent = if (row.inUse) AipbAccent.Mint else AipbAccent.Amber,
                         subtitle = KeyEditing.summary(row.keyCount),
                         subtitleIsError = row.inUse && row.keyCount == 0,
                         onClick = { onOpenPool(row.pool) },
@@ -156,7 +164,7 @@ fun KeyPoolContent(
     onEdit: (Int) -> Unit,
     onDelete: (Int) -> Unit,
 ) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AipbSurface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -185,22 +193,33 @@ fun KeyPoolContent(
                 list.forEachIndexed { index, entry ->
                     SettingsRow(
                         title = entry.name,
+                        icon = AipbIcons.Key,
+                        accent = AipbAccent.Amber,
                         subtitle = maskedText(entry.value),
                         onClick = { onEdit(index) },
                         trailing = {
                             IconButton(onClick = { onDelete(index) }) {
-                                Icon(AipbIcons.Delete, contentDescription = "Delete ${entry.name}")
+                                Icon(AipbIcons.Delete, contentDescription = "Delete ${entry.name}", tint = Aipb.extra.rose)
                             }
                         },
                     )
                     RowDivider()
                 }
                 if (entries != null && list.isEmpty()) {
-                    Text(
-                        "No keys saved for this provider yet.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 32.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        GlowEmblem(AipbIcons.Key, AipbAccent.Amber)
+                        Text(
+                            "No keys saved for this provider yet.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
             PrimaryButton(
@@ -320,22 +339,23 @@ private fun KeyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        modifier = dialogRim(),
+        title = { AipbTitle(title, maxLines = 2) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                AipbTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Name (optional)") },
                     placeholder = { Text(namePlaceholder) },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.small,
+                    shape = AipbShape.Field,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                AipbTextField(
                     value = key,
                     onValueChange = { key = it },
                     label = { Text(keyLabel) },
@@ -348,7 +368,7 @@ private fun KeyDialog(
                     } else {
                         null
                     },
-                    shape = MaterialTheme.shapes.small,
+                    shape = AipbShape.Field,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -361,7 +381,7 @@ private fun KeyDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel", style = MaterialTheme.typography.labelLarge) }
         },
-        shape = MaterialTheme.shapes.large,
+        shape = AipbShape.Glass,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
     )
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.aipromptbridge.designsystem.AipbAccent
 import com.aipromptbridge.designsystem.AipbIcons
 import com.aipromptbridge.designsystem.Panel
 import com.aipromptbridge.designsystem.PrimaryButton
@@ -30,7 +31,7 @@ fun ErrorPanel(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel {
+        Panel(accent = AipbAccent.Rose) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(
                     AipbIcons.Info,
@@ -44,7 +45,7 @@ fun ErrorPanel(
         if (missingApiKey) {
             PrimaryButton("Open setup", onClick = onOpenSettings, modifier = Modifier.fillMaxWidth())
         } else {
-            SecondaryButton("Retry", onClick = onRetry, icon = AipbIcons.Retry, modifier = Modifier.fillMaxWidth())
+            SecondaryButton("Retry", onClick = onRetry, icon = AipbIcons.Retry, modifier = Modifier.fillMaxWidth(), accent = AipbAccent.Amber)
         }
     }
 }

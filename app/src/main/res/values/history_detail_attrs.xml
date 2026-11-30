@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- History detail screen (XML): colour roles resolved per theme. Mirrors the Compose tokens in designsystem/Color.kt. -->
 <resources>
-    <attr name="historyDetailSurface" format="color" />
     <attr name="historyDetailOnSurface" format="color" />
     <attr name="historyDetailOnSurfaceVariant" format="color" />
-    <attr name="historyDetailPanel" format="color" />
-    <attr name="historyDetailAccent" format="color" />
-    <attr name="historyDetailOnAccent" format="color" />
     <attr name="historyDetailError" format="color" />
+    <attr name="historyDetailErrorEdge" format="color" />
+
+    <attr name="historyDetailGlassTop" format="color" />
+    <attr name="historyDetailGlassFill" format="color" />
+    <attr name="historyDetailGlassEdge" format="color" />
+    <attr name="historyDetailRim" format="color" />
+    <attr name="historyDetailRimClear" format="color" />
+
+    <attr name="historyDetailBrandStart" format="color" />
+    <attr name="historyDetailBrandEnd" format="color" />
+    <attr name="historyDetailHeading" format="color" />
+    <attr name="historyDetailHeadingGlow" format="color" />
+
+    <!-- The signal hues: violet = text edit, cyan = snip, mint = chat/output, amber = favourites. -->
+    <attr name="historyDetailViolet" format="color" />
+    <attr name="historyDetailCyan" format="color" />
+    <attr name="historyDetailMint" format="color" />
+    <attr name="historyDetailAmber" format="color" />
 </resources>

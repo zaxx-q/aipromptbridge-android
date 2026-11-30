@@ -3,7 +3,7 @@
     android:width="24dp"
     android:height="24dp"
     android:autoMirrored="false"
-    android:tint="?attr/historyDetailAccent"
+    android:tint="?attr/historyDetailAmber"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path

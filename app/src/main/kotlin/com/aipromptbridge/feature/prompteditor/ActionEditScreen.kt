@@ -18,8 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aipromptbridge.AppContainer
 import com.aipromptbridge.core.diff.DiffSegment
@@ -45,12 +47,19 @@ import com.aipromptbridge.core.prompt.PromptType
 import com.aipromptbridge.core.prompt.ResultDestination
 import com.aipromptbridge.core.provider.GenerateResult
 import com.aipromptbridge.core.tool.ToolId
+import com.aipromptbridge.designsystem.Aipb
+import com.aipromptbridge.designsystem.AipbAccent
 import com.aipromptbridge.designsystem.AipbIcons
 import com.aipromptbridge.designsystem.AipbMono
+import com.aipromptbridge.designsystem.AipbShape
+import com.aipromptbridge.designsystem.AipbSurface
+import com.aipromptbridge.designsystem.AipbTextField
+import com.aipromptbridge.designsystem.AipbTitle
 import com.aipromptbridge.designsystem.AipbTopBar
 import com.aipromptbridge.designsystem.ConfirmDialog
 import com.aipromptbridge.designsystem.DiffText
 import com.aipromptbridge.designsystem.DropdownField
+import com.aipromptbridge.designsystem.IconChip
 import com.aipromptbridge.designsystem.Panel
 import com.aipromptbridge.designsystem.PrimaryButton
 import com.aipromptbridge.designsystem.RowDivider
@@ -61,6 +70,10 @@ import com.aipromptbridge.designsystem.SkeletonLines
 import com.aipromptbridge.designsystem.SwitchRow
 import com.aipromptbridge.designsystem.TextAction
 import com.aipromptbridge.designsystem.ToggleOption
+import com.aipromptbridge.designsystem.accent
+import com.aipromptbridge.designsystem.brandSurface
+import com.aipromptbridge.designsystem.dialogRim
+import com.aipromptbridge.designsystem.glassSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -106,7 +119,7 @@ fun ActionEditScreen(container: AppContainer, tool: ToolId, actionId: String?, o
     val title = if (actionId == null) "New action" else "Edit action"
 
     if (data == null) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        AipbSurface(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding()) { AipbTopBar(title = title, onBack = onDone) }
         }
         return
@@ -114,7 +127,7 @@ fun ActionEditScreen(container: AppContainer, tool: ToolId, actionId: String?, o
 
     val original = actionId?.let { data.snapshot.tool.actions[it] }
     if (actionId != null && original == null) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        AipbSurface(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding()) {
                 AipbTopBar(title = title, onBack = onDone)
                 Text("This action no longer exists.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
@@ -259,7 +272,7 @@ private fun ActionForm(
 
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AipbSurface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -283,32 +296,30 @@ private fun ActionForm(
                     )
                 }
 
-                SectionHeader("Action identity")
+                SectionHeader("Action identity", accent = AipbAccent.Violet)
                 Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    AipbTextField(
                         value = label,
                         onValueChange = { label = it },
                         label = { Text("Action name") },
                         singleLine = true,
-                        shape = MaterialTheme.shapes.small,
+                        shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(AipbIcons.byId(icon), contentDescription = "Current icon")
-                            }
-                        }
+                        IconChip(
+                            AipbIcons.byId(icon),
+                            AipbAccent.forKey(icon),
+                            modifier = Modifier.semantics { contentDescription = "Current icon" },
+                            size = 48.dp,
+                            iconSize = 26.dp,
+                        )
                         Text("Icon", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        SecondaryButton("Change", onClick = { showIconPicker = true }, icon = AipbIcons.Palette)
+                        SecondaryButton("Change", onClick = { showIconPicker = true }, icon = AipbIcons.Palette, accent = AipbAccent.Cyan)
                     }
                 }
 
-                SectionHeader("Organization")
+                SectionHeader("Organization", accent = AipbAccent.Blue)
                 DropdownField(
                     label = "Group",
                     valueText = group,
@@ -317,15 +328,15 @@ private fun ActionForm(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
 
-                SectionHeader("Prompt definition")
+                SectionHeader("Prompt definition", accent = AipbAccent.Cyan)
                 Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    AipbTextField(
                         value = systemPrompt,
                         onValueChange = { systemPrompt = it },
                         label = { Text("System instruction") },
                         minLines = 5,
                         maxLines = 12,
-                        shape = MaterialTheme.shapes.small,
+                        shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
@@ -333,13 +344,13 @@ private fun ActionForm(
                         style = AipbMono,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedTextField(
+                    AipbTextField(
                         value = task,
                         onValueChange = { task = it },
                         label = { Text("Task (sent with the selected text)") },
                         minLines = 2,
                         maxLines = 6,
-                        shape = MaterialTheme.shapes.small,
+                        shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (shipped != null) {
@@ -347,7 +358,7 @@ private fun ActionForm(
                     }
                 }
 
-                SectionHeader("Output")
+                SectionHeader("Output", accent = AipbAccent.Mint)
                 Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SegmentedToggle(
                         options = listOf(ToggleOption("Result only"), ToggleOption("With explanation")),
@@ -366,7 +377,7 @@ private fun ActionForm(
                     )
                 }
 
-                SectionHeader("Inference model")
+                SectionHeader("Inference model", accent = AipbAccent.Blue)
                 val profileOptions = listOf("Use active profile") + data.profiles.map { "${it.name} · ${it.model}" }
                 val profileValue = when {
                     profile.isBlank() -> profileOptions.first()
@@ -380,9 +391,10 @@ private fun ActionForm(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
 
-                SectionHeader("Interaction behavior")
+                SectionHeader("Interaction behavior", accent = AipbAccent.Amber)
                 SwitchRow(
                     title = "Show in bar",
+                    accent = AipbAccent.Violet,
                     subtitle = "Appears as a one-tap chip in the sheet.",
                     checked = onBar,
                     onCheckedChange = { onBar = it },
@@ -391,6 +403,7 @@ private fun ActionForm(
                     RowDivider()
                     SwitchRow(
                         title = "Replace selection automatically",
+                        accent = AipbAccent.Mint,
                         subtitle = "Apply the result without the review step.",
                         checked = autoApply,
                         onCheckedChange = { autoApply = it },
@@ -398,6 +411,7 @@ private fun ActionForm(
                     RowDivider()
                     SwitchRow(
                         title = "Show result instead of replacing",
+                        accent = AipbAccent.Amber,
                         subtitle = "Show the result in the sheet; nothing is replaced.",
                         checked = showInChat,
                         onCheckedChange = { showInChat = it },
@@ -415,6 +429,7 @@ private fun ActionForm(
                             "Test on sample text",
                             onClick = ::runTest,
                             icon = AipbIcons.Test,
+                            accent = AipbAccent.Mint,
                             enabled = test != TestState.Running,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -474,7 +489,7 @@ private fun ActionForm(
 @Composable
 private fun TestPanel(state: TestState, onStop: () -> Unit) {
     if (state == TestState.Idle) return
-    Panel(modifier = Modifier.fillMaxWidth()) {
+    Panel(modifier = Modifier.fillMaxWidth(), accent = AipbAccent.Violet) {
         Text("Sample text", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(SAMPLE_TEXT, style = MaterialTheme.typography.bodyLarge)
         RowDivider()
@@ -498,7 +513,8 @@ private fun TestPanel(state: TestState, onStop: () -> Unit) {
 internal fun IconPickerDialog(selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Choose an icon", style = MaterialTheme.typography.titleLarge) },
+        modifier = dialogRim(),
+        title = { AipbTitle("Choose an icon", maxLines = 2) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -508,17 +524,25 @@ internal fun IconPickerDialog(selected: String, onSelect: (String) -> Unit, onDi
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (id in rowIds) {
                             val isSelected = id == selected
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
-                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            val hue = Aipb.extra.accent(AipbAccent.forKey(id))
+                            val look = if (isSelected) {
+                                Modifier.brandSurface(enabled = true, shape = AipbShape.Chip, glow = false)
+                            } else {
+                                Modifier.clip(AipbShape.Chip).glassSurface(AipbShape.Chip, tint = hue)
+                            }
+                            Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .clickable(role = Role.Button) { onSelect(id) },
+                                    .then(look)
+                                    .clickable(role = Role.Button) { onSelect(id) }
+                                    .semantics { this.selected = isSelected },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(AipbIcons.byId(id), contentDescription = id.replace('_', ' '))
-                                }
+                                Icon(
+                                    AipbIcons.byId(id),
+                                    contentDescription = id.replace('_', ' '),
+                                    tint = if (isSelected) Aipb.extra.onBrand else hue,
+                                )
                             }
                         }
                     }
@@ -526,7 +550,7 @@ internal fun IconPickerDialog(selected: String, onSelect: (String) -> Unit, onDi
             }
         },
         confirmButton = { TextAction("Cancel", onClick = onDismiss) },
-        shape = MaterialTheme.shapes.large,
+        shape = AipbShape.Glass,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
     )
 }

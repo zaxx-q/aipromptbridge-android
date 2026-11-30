@@ -1,6 +1,8 @@
 package com.aipromptbridge.feature.prompteditor
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,13 +17,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,9 +40,18 @@ import com.aipromptbridge.core.prompt.PromptAction
 import com.aipromptbridge.core.prompt.PromptEditing
 import com.aipromptbridge.core.prompt.ToolPromptConfig
 import com.aipromptbridge.core.tool.ToolId
+import com.aipromptbridge.designsystem.AipbAccent
+import com.aipromptbridge.designsystem.AipbExtendedFab
 import com.aipromptbridge.designsystem.AipbIcons
 import com.aipromptbridge.designsystem.AipbMono
+import com.aipromptbridge.designsystem.AipbShape
+import com.aipromptbridge.designsystem.AipbSurface
+import com.aipromptbridge.designsystem.AipbSwitch
+import com.aipromptbridge.designsystem.AipbTitle
 import com.aipromptbridge.designsystem.AipbTopBar
+import com.aipromptbridge.designsystem.GlassRow
+import com.aipromptbridge.designsystem.IconChip
+import com.aipromptbridge.designsystem.dialogRim
 import com.aipromptbridge.designsystem.RowDivider
 import com.aipromptbridge.designsystem.SectionHeader
 import com.aipromptbridge.designsystem.SegmentedToggle
@@ -72,7 +79,7 @@ fun ActionsContent(
 ) {
     var showRestore by rememberSaveable { mutableStateOf(false) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    AipbSurface(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -88,22 +95,21 @@ fun ActionsContent(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
                 if (snapshot != null) {
-                    ActionsList(snapshot, onEdit, onToggleBar, onMoveOnBar, onShowRestore = { showRestore = true }, onOpenModifiers = onOpenModifiers)
+                    ActionsList(
+                        snapshot = snapshot,
+                        toolAccent = if (tool == ToolId.TEXT_EDIT) AipbAccent.Violet else AipbAccent.Cyan,
+                        onEdit = onEdit,
+                        onToggleBar = onToggleBar,
+                        onMoveOnBar = onMoveOnBar,
+                        onShowRestore = { showRestore = true },
+                        onOpenModifiers = onOpenModifiers,
+                    )
                 }
             }
-            ExtendedFloatingActionButton(
+            AipbExtendedFab(
+                text = "New action",
+                icon = AipbIcons.Add,
                 onClick = onNew,
-                icon = { Icon(AipbIcons.Add, contentDescription = null) },
-                text = { Text("New action", style = MaterialTheme.typography.labelLarge) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = MaterialTheme.shapes.small,
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 0.dp,
-                    pressedElevation = 0.dp,
-                    focusedElevation = 0.dp,
-                    hoveredElevation = 0.dp,
-                ),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
@@ -128,6 +134,7 @@ fun ActionsContent(
 @Composable
 private fun ActionsList(
     snapshot: EditorSnapshot,
+    toolAccent: AipbAccent,
     onEdit: (String) -> Unit,
     onToggleBar: (String, Boolean) -> Unit,
     onMoveOnBar: (String, Int) -> Unit,
@@ -161,7 +168,7 @@ private fun ActionsList(
         }
 
         if (bar.isNotEmpty()) {
-            SectionHeader("Bar order")
+            SectionHeader("Bar order", accent = toolAccent)
             bar.forEachIndexed { index, action ->
                 BarOrderRow(
                     action = action,
@@ -174,7 +181,7 @@ private fun ActionsList(
         }
 
         for (section in PromptEditing.sections(config)) {
-            SectionHeader(section.groupName, trailing = "${section.actions.count { PromptEditing.isOnBar(config, it.id) }} on bar")
+            SectionHeader(section.groupName, trailing = "${section.actions.count { PromptEditing.isOnBar(config, it.id) }} on bar", accent = toolAccent)
             for (action in section.actions) {
                 ActionRow(
                     action = action,
@@ -187,36 +194,26 @@ private fun ActionsList(
             }
         }
 
-        SectionHeader("Modifiers")
+        SectionHeader("Modifiers", accent = AipbAccent.Mint)
         SettingsRow(
             title = "Modifiers",
             subtitle = "Switches like Shorter or Formal that add an instruction to every action.",
+            icon = AipbIcons.Tune,
+            accent = AipbAccent.Mint,
             onClick = onOpenModifiers,
         )
         RowDivider()
 
         if (deletedCount > 0) {
-            SectionHeader("Deleted")
+            SectionHeader("Deleted", accent = AipbAccent.Rose)
             SettingsRow(
                 title = "Restore built-in actions",
                 subtitle = "$deletedCount deleted",
+                icon = AipbIcons.Revert,
+                accent = AipbAccent.Rose,
                 onClick = onShowRestore,
             )
             RowDivider()
-        }
-    }
-}
-
-@Composable
-private fun ActionGlyph(iconId: String) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(40.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(AipbIcons.byId(iconId), contentDescription = null, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -230,29 +227,27 @@ private fun ActionRow(
     onToggleBar: (Boolean) -> Unit,
 ) {
     val preview = action.task.ifBlank { action.systemPrompt }.replace('\n', ' ').trim()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    GlassRow(
+        accent = if (onBar) AipbAccent.forKey(action.icon) else null,
+        contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
     ) {
         // The text part opens the editor; the switch is a separate target so one tap never does both.
         Row(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 48.dp)
+                .clip(AipbShape.Chip)
                 .clickable(role = Role.Button, onClick = onClick),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ActionGlyph(action.icon)
+            IconChip(AipbIcons.byId(action.icon), AipbAccent.forKey(action.icon))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         action.label,
                         style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -270,7 +265,7 @@ private fun ActionRow(
                 }
             }
         }
-        Switch(
+        AipbSwitch(
             checked = onBar,
             onCheckedChange = onToggleBar,
             modifier = Modifier.semantics { contentDescription = "Show ${action.label} in the bar" },
@@ -280,16 +275,19 @@ private fun ActionRow(
 
 @Composable
 private fun BarOrderRow(action: PromptAction, canMoveUp: Boolean, canMoveDown: Boolean, onMove: (Int) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    GlassRow(
+        accent = AipbAccent.forKey(action.icon),
+        contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     ) {
-        Icon(AipbIcons.byId(action.icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
-        Text(action.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        IconChip(AipbIcons.byId(action.icon), AipbAccent.forKey(action.icon), size = 36.dp, iconSize = 20.dp)
+        Text(
+            action.label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
             Icon(AipbIcons.ArrowUp, contentDescription = "Move ${action.label} earlier")
         }
@@ -303,7 +301,8 @@ private fun BarOrderRow(action: PromptAction, canMoveUp: Boolean, canMoveDown: B
 private fun RestoreDialog(actions: List<PromptAction>, onRestore: (String) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Restore built-in actions", style = MaterialTheme.typography.titleLarge) },
+        modifier = dialogRim(),
+        title = { AipbTitle("Restore built-in actions", maxLines = 2) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 if (actions.isEmpty()) {
@@ -317,7 +316,7 @@ private fun RestoreDialog(actions: List<PromptAction>, onRestore: (String) -> Un
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(AipbIcons.byId(action.icon), contentDescription = null, modifier = Modifier.size(24.dp))
+                        IconChip(AipbIcons.byId(action.icon), AipbAccent.forKey(action.icon), size = 36.dp, iconSize = 20.dp)
                         Text(action.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         TextAction("Restore", onClick = { onRestore(action.id) })
                     }
@@ -325,7 +324,7 @@ private fun RestoreDialog(actions: List<PromptAction>, onRestore: (String) -> Un
             }
         },
         confirmButton = { TextAction("Done", onClick = onDismiss) },
-        shape = MaterialTheme.shapes.large,
+        shape = AipbShape.Glass,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
     )
 }

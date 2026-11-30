@@ -34,7 +34,7 @@
 ```
 app/   Android module: Compose UI + OS integration
   data/           KeystoreSecretCipher (AES-GCM), UrlConnectionTransport
-  designsystem/   Color, Type, Shape, Theme, Icons, Components
+  designsystem/   Color, Type, Shape, Theme, Icons, Components, ListComponents, Inputs, Effects (glass/glow/backdrop), Circuit (hero scene)
   feature/textedit/  ACTION_PROCESS_TEXT → TextEditSheet
   feature/snip/      QS tile → capture → crop → action sheet
   feature/settings/  Settings, Profiles, Keys screens
@@ -83,7 +83,9 @@ tools/             generate_default_prompts.py, contrast_audit.py
 | Adding new prompt action | Add to `tools/generate_default_prompts.py` mapping → regenerate → verify zero diff |
 | Adding UI-only feature | Put it in `app/src/.../feature/`. State logic → `:core` if testable without Android. |
 | Touching the History detail screen | It is XML on purpose and must stay disposable: Activity = binding + listeners only, logic in `HistoryDetailViewModel`, resources prefixed `history_detail_`. No other screen may use XML, Fragments, RecyclerView or Material Components. |
-| Changing design tokens | Edit `designsystem/Color.kt`, `Type.kt`, `Shape.kt`. Run `contrast_audit.py`. |
+| Changing design tokens | Edit `designsystem/Color.kt`, `Type.kt`, `Shape.kt`. Run `contrast_audit.py` (it also checks text on glass over the strongest aurora). |
+| Adding a glow, gradient, glass or animated effect | Use or extend the helpers in `designsystem/Effects.kt` / `Circuit.kt`; screens do not hand-roll `Brush`/`BlurMaskFilter` code. Respect `rememberAmbientMotion()` (reduced-motion + previews). |
+| Giving a row, chip or panel a colour | Pick a signal hue by MEANING (see Design System below) through `AipbAccent`; never a raw `Color(...)` in a screen. |
 | Touching storage/keys | Keep in `:core` (except `KeystoreSecretCipher` which needs Android Keystore) |
 
 ## Golden Samples
@@ -123,12 +125,29 @@ Push to `main` (or tag `v*` / manual dispatch) → `tools/next_version.sh` compu
 - Commit API keys, keystores, or `keystore.properties`
 - Put emoji icons in the UI
 - Render invented mock text in previews
-- Use cards inside cards in the design system
-- Use gradients, glow, or blur effects
+- Use cards inside cards, even glass ones: a glass surface is a row, a panel or a sheet, never nested
+- Use a signal hue for decoration only: each hue keeps one meaning across the app
+- Put raw colours in a screen file: hues, gradients and glows come from `designsystem/` (the Snip region overlay, which is deliberately theme-independent, is the one exception)
 
 ## Design System
 
-ONE cobalt accent (`#2447E0` light / `#8EA3FF` dark`). Diff: yellow inserts, struck red deletes. 12 dp control corners, 28 dp sheet tops, 48 dp touch targets. Type 24/20/16/14 Roboto (monospace for pixel sizes/model ids). Material icons only. No gradients/glow/blur, no cards inside cards, no emoji.
+**"Signal Glass"**: a dark "night circuit" theme is the hero (light "daylight" is kept and follows the Theme setting). Calm structure, lit like a control surface: glass panels over a soft aurora backdrop, one violet-to-blue brand gradient for the primary action, and six signal hues that carry meaning.
+
+| Hue | Meaning |
+|-----|---------|
+| Violet | Text edit, brand, selected |
+| Cyan | Snip / screen capture |
+| Mint | Chat, success, output, modifiers |
+| Amber | API keys, history, favorites, warnings |
+| Rose | Destructive actions, errors |
+| Blue | System, connection, appearance |
+
+- Surfaces: glass (translucent fill, top light, hairline edge + bright top rim) at 16 dp (rows/panels) and 28 dp (sheets/dialogs); fields 14 dp; chips 12 dp; capsules for buttons. 48 dp touch targets.
+- Gradient and glow are allowed, but only through `Effects.kt` helpers (`glassSurface`, `brandSurface`, `softGlow`, `glintRing`, `AipbBackdrop`, `AipbTitle`) and the hero `Circuit.kt`. Brand gradient = primary buttons, selected chips, switch on-state. Text on it is white (`onBrand`).
+- Type: Manrope for headings (500-700), Inter for body (400-600), both bundled variable fonts (OFL, `res/font/`, licences in `docs/fonts/`). Monospace only for pixel sizes and model ids. Scale 24/20/16/14.
+- Motion is ambient and cheap: slow aurora drift, travelling pulses, one glint ring, a pulse dot. All of it stops when animations are off (`rememberAmbientMotion()`); never animate layout.
+- Diff: mint inserts, struck rose deletes. Material icons only. No cards inside cards, no emoji.
+- The History detail XML screen follows the same look with plain platform resources (`history_detail_*`): glass drawables, theme attributes, fonts via `android:fontFamily`.
 
 ## Terminology
 
@@ -143,4 +162,4 @@ ONE cobalt accent (`#2447E0` light / `#8EA3FF` dark`). Diff: yellow inserts, str
 
 ## Open Items
 
-Bundled fonts (Roboto Flex + monospace), TalkBack walkthrough, SSE streaming for chat, interactive crop resize handles.
+TalkBack walkthrough, SSE streaming for chat, interactive crop resize handles. The Signal Glass redesign was written without an Android toolchain: compile it, then check the screens on a device (see CHANGELOG "Unreleased").

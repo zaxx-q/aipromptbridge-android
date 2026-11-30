@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -29,16 +28,12 @@ import androidx.compose.material.icons.outlined.FindReplace
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,13 +56,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aipromptbridge.core.diff.WordDiff
 import com.aipromptbridge.core.prompt.PromptAction
 import com.aipromptbridge.core.prompt.PromptModifier
-import com.aipromptbridge.core.session.StoredMessage
 import com.aipromptbridge.designsystem.ActionChip
 import com.aipromptbridge.designsystem.Aipb
+import com.aipromptbridge.designsystem.AipbAccent
 import com.aipromptbridge.designsystem.AipbBottomSheet
 import com.aipromptbridge.designsystem.AipbIcons
 import com.aipromptbridge.designsystem.AipbMono
+import com.aipromptbridge.designsystem.AipbShape
 import com.aipromptbridge.designsystem.DiffText
+import com.aipromptbridge.designsystem.GlassIconButton
 import com.aipromptbridge.designsystem.InstructionField
 import com.aipromptbridge.designsystem.Panel
 import com.aipromptbridge.designsystem.PrimaryButton
@@ -73,6 +75,7 @@ import com.aipromptbridge.designsystem.SkeletonLines
 import com.aipromptbridge.designsystem.TextAction
 import com.aipromptbridge.designsystem.ToggleIconButton
 import com.aipromptbridge.designsystem.ToggleOption
+import com.aipromptbridge.designsystem.glassSurface
 import com.aipromptbridge.feature.common.ErrorPanel
 
 /**
@@ -111,7 +114,7 @@ fun TextEditSheet(
                     onSelect = { modeIndex = it },
                 )
                 ProfileChip(profileLabel, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Close") }
+                GlassIconButton(Icons.Outlined.Close, contentDescription = "Close", onClick = onDismiss)
             }
 
             if (modeIndex == 1) {
@@ -318,56 +321,55 @@ fun ChatMode(
 @Composable
 fun CollapsibleSelectionPill(selectedText: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val x = Aipb.extra
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
+                .clip(AipbShape.Chip)
+                .glassSurface(AipbShape.Chip, tint = x.violet)
                 .clickable(
                     onClickLabel = if (expanded) "Collapse selected text" else "Expand selected text",
                     role = Role.Button,
-                ) { expanded = !expanded },
+                ) { expanded = !expanded }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    Icons.Outlined.FormatQuote,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.secondary,
-                )
-                Text(
-                    text = "${selectedText.length} characters selected",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "\"${selectedText.replace("\n", " ").take(28)}...\"",
-                    style = AipbMono.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.secondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.secondary,
-                )
-            }
+            Icon(
+                Icons.Outlined.FormatQuote,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = x.violet,
+            )
+            Text(
+                text = "${selectedText.length} characters selected",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "\"${selectedText.replace("\n", " ").take(28)}...\"",
+                style = AipbMono.copy(fontSize = 12.sp),
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.secondary,
+            )
         }
 
         AnimatedVisibility(visible = expanded) {
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(AipbShape.Chip)
+                    .background(x.glassFill, AipbShape.Chip),
             ) {
                 SelectionContainer {
                     Text(
@@ -382,16 +384,21 @@ fun CollapsibleSelectionPill(selectedText: String) {
     }
 }
 
+/** Your message: a violet-to-blue tinted bubble, flat corner towards the sender. */
 @Composable
 fun UserMessageBubble(text: String) {
+    val x = Aipb.extra
+    val bubble = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 6.dp)
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.End,
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth(0.85f),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .clip(bubble)
+                .background(Brush.linearGradient(listOf(x.violet.copy(alpha = 0.24f), x.blue.copy(alpha = 0.14f))), bubble)
+                .border(1.dp, x.violet.copy(alpha = 0.38f), bubble),
         ) {
             Text(
                 text = text,
@@ -403,6 +410,7 @@ fun UserMessageBubble(text: String) {
     }
 }
 
+/** The model's answer: plain text with a fading mint rule on the left, and tinted Copy / Replace / Retry actions. */
 @Composable
 fun AssistantMessageBlock(
     text: String,
@@ -411,8 +419,21 @@ fun AssistantMessageBlock(
     onCopy: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    val x = Aipb.extra
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val line = 1.dp.toPx()
+                drawLine(
+                    brush = Brush.verticalGradient(listOf(x.mint.copy(alpha = 0.85f), x.mint.copy(alpha = 0f))),
+                    start = Offset(line, 0f),
+                    end = Offset(line, size.height),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            .padding(start = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SelectionContainer {
@@ -429,9 +450,9 @@ fun AssistantMessageBlock(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             TextButton(onClick = onCopy) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = x.cyan)
                 Box(Modifier.size(6.dp))
-                Text("Copy", style = MaterialTheme.typography.labelMedium)
+                Text("Copy", style = MaterialTheme.typography.labelMedium, color = x.cyan)
             }
 
             if (canReplace) {
@@ -452,9 +473,9 @@ fun AssistantMessageBlock(
             }
 
             TextButton(onClick = onRetry) {
-                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = x.amber)
                 Box(Modifier.size(6.dp))
-                Text("Retry", style = MaterialTheme.typography.labelMedium)
+                Text("Retry", style = MaterialTheme.typography.labelMedium, color = x.amber)
             }
         }
     }
@@ -463,7 +484,7 @@ fun AssistantMessageBlock(
 @Composable
 private fun SelectionPreview(text: String, readOnly: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Panel {
+        Panel(accent = AipbAccent.Violet) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Outlined.FormatQuote, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -556,7 +577,7 @@ private fun ResultBlock(
     onRetry: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel {
+        Panel(accent = AipbAccent.Violet) {
             Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                 val diff = result.diff
                 if (diff != null) {
@@ -582,12 +603,12 @@ private fun ResultBlock(
         if (canReplace) {
             PrimaryButton("Replace selection", onClick = onReplace, modifier = Modifier.fillMaxWidth(), iconId = "check")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SecondaryButton("Copy", onClick = onCopy, icon = AipbIcons.Copy, modifier = Modifier.weight(1f))
-                SecondaryButton("Retry", onClick = onRetry, icon = AipbIcons.Retry, modifier = Modifier.weight(1f))
+                SecondaryButton("Copy", onClick = onCopy, icon = AipbIcons.Copy, modifier = Modifier.weight(1f), accent = AipbAccent.Cyan)
+                SecondaryButton("Retry", onClick = onRetry, icon = AipbIcons.Retry, modifier = Modifier.weight(1f), accent = AipbAccent.Amber)
             }
         } else {
             PrimaryButton("Copy", onClick = onCopy, modifier = Modifier.fillMaxWidth(), iconId = null)
-            SecondaryButton("Retry", onClick = onRetry, icon = AipbIcons.Retry, modifier = Modifier.fillMaxWidth())
+            SecondaryButton("Retry", onClick = onRetry, icon = AipbIcons.Retry, modifier = Modifier.fillMaxWidth(), accent = AipbAccent.Amber)
         }
     }
 }

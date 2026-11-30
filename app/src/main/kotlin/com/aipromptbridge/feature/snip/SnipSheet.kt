@@ -1,6 +1,7 @@
 package com.aipromptbridge.feature.snip
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,9 +41,13 @@ import com.aipromptbridge.AipbApp
 import com.aipromptbridge.core.prompt.ResponseMode
 import com.aipromptbridge.core.prompt.ResultDestination
 import com.aipromptbridge.designsystem.ActionChip
+import com.aipromptbridge.designsystem.Aipb
+import com.aipromptbridge.designsystem.AipbAccent
 import com.aipromptbridge.designsystem.AipbBottomSheet
 import com.aipromptbridge.designsystem.AipbIcons
 import com.aipromptbridge.designsystem.AipbMono
+import com.aipromptbridge.designsystem.AipbShape
+import com.aipromptbridge.designsystem.GlassIconButton
 import com.aipromptbridge.designsystem.InstructionField
 import com.aipromptbridge.designsystem.Panel
 import com.aipromptbridge.designsystem.SecondaryButton
@@ -109,7 +113,7 @@ fun SnipActionSheet(
         ) {
             // ---- header: measurement readout (mono), retake / back, close
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(AipbIcons.Crop, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(AipbIcons.Crop, contentDescription = null, modifier = Modifier.size(20.dp), tint = Aipb.extra.cyan)
                 Text(
                     "${acting.crop.width} × ${acting.crop.height} · PNG",
                     style = AipbMono,
@@ -121,7 +125,7 @@ fun SnipActionSheet(
                 } else {
                     TextAction("Retake", onClick = viewModel::retake)
                 }
-                IconButton(onClick = onClose) { Icon(AipbIcons.Close, contentDescription = "Close") }
+                GlassIconButton(AipbIcons.Close, contentDescription = "Close", onClick = onClose)
             }
 
             if (chatting && done != null) {
@@ -147,7 +151,8 @@ fun SnipActionSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 180.dp)
-                            .clip(MaterialTheme.shapes.small),
+                            .clip(AipbShape.Tile)
+                            .border(1.dp, Aipb.extra.cyan.copy(alpha = 0.5f), AipbShape.Tile),
                     )
 
                     // ---- where the result goes
@@ -180,26 +185,27 @@ fun SnipActionSheet(
                     when (val current = result) {
                         SnipResult.Idle -> Unit
                         is SnipResult.Loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Panel { SkeletonLines() }
+                            Panel(accent = AipbAccent.Cyan) { SkeletonLines() }
                             TextAction("Stop", onClick = viewModel::stop)
                         }
 
                         is SnipResult.Done -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Panel {
+                            Panel(accent = AipbAccent.Cyan) {
                                 Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                                     // TODO(markdown): render Markdown here.
                                     SelectionContainer { Text(current.text, style = MaterialTheme.typography.bodyLarge) }
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                SecondaryButton("Copy", onClick = { context.copyToClipboard(current.text) }, icon = AipbIcons.Copy, modifier = Modifier.weight(1f))
-                                SecondaryButton("Share", onClick = { context.shareText(current.text) }, icon = AipbIcons.Share, modifier = Modifier.weight(1f))
+                                SecondaryButton("Copy", onClick = { context.copyToClipboard(current.text) }, icon = AipbIcons.Copy, modifier = Modifier.weight(1f), accent = AipbAccent.Cyan)
+                                SecondaryButton("Share", onClick = { context.shareText(current.text) }, icon = AipbIcons.Share, modifier = Modifier.weight(1f), accent = AipbAccent.Mint)
                             }
                             SecondaryButton(
                                 "Continue in chat",
                                 onClick = { chatRunId = current.runId },
                                 icon = AipbIcons.byId("chat"),
                                 modifier = Modifier.fillMaxWidth(),
+                                accent = AipbAccent.Violet,
                             )
                         }
 
@@ -262,7 +268,8 @@ private fun SnipChatHeader(thumbnail: ImageBitmap) {
             modifier = Modifier
                 .heightIn(max = 56.dp)
                 .widthIn(max = 96.dp)
-                .clip(MaterialTheme.shapes.small),
+                .clip(AipbShape.Chip)
+                .border(1.dp, Aipb.extra.cyan.copy(alpha = 0.5f), AipbShape.Chip),
         )
         Text(
             "The image is sent with every message.",

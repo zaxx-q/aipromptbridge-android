@@ -98,7 +98,7 @@ The list is a Compose screen; the detail screen is one deliberate XML + View Bin
 - **Supported providers**: Google Gemini, OpenAI, Anthropic Claude, OpenRouter, xAI (Grok), Mistral, Cohere, and custom OpenAI-compatible endpoints.
 - **Key rotation**: Add multiple API keys for any provider. If a key hits a 429, 401, or 403 error, the app rotates to the next key automatically.
 - **Encrypted storage**: Keys are encrypted at rest using Android Keystore AES-GCM authenticated encryption. They are excluded from cloud backups (`allowBackup="false"`) and never printed to logcat.
-- **Theming**: Supports system, light, and dark modes based on Material 3.
+- **Look and feel ("Signal Glass")**: a dark, luminous theme (glass panels over a slow aurora backdrop, a violet-to-blue brand gradient, and six colour hues that each mean something: violet = text edit, cyan = snip, mint = chat, amber = keys and history, rose = destructive, blue = system) with a lighter "daylight" variant. System, light, and dark modes are supported; animations stop when the system animation setting is off. Manrope and Inter are bundled (SIL OFL licences in `docs/fonts/`).
 - **History controls**: A **Save history** switch, **Open history**, and **Clear history** (with confirmation).
 
 ---
