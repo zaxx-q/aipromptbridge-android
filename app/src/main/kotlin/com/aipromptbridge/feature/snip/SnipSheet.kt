@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,12 +50,16 @@ import com.aipromptbridge.designsystem.AipbShape
 import com.aipromptbridge.designsystem.GlassIconButton
 import com.aipromptbridge.designsystem.InstructionField
 import com.aipromptbridge.designsystem.Panel
+import com.aipromptbridge.designsystem.ReportToDismissGuard
 import com.aipromptbridge.designsystem.SecondaryButton
 import com.aipromptbridge.designsystem.SegmentedToggle
 import com.aipromptbridge.designsystem.SkeletonLines
 import com.aipromptbridge.designsystem.TextAction
 import com.aipromptbridge.designsystem.ToggleOption
 import com.aipromptbridge.feature.common.ErrorPanel
+import com.aipromptbridge.feature.common.MarkdownText
+import com.aipromptbridge.feature.common.PartialAnswerBlock
+import com.aipromptbridge.feature.common.StreamingBlock
 import com.aipromptbridge.feature.common.copyToClipboard
 import com.aipromptbridge.feature.common.shareText
 import com.aipromptbridge.feature.textedit.ChatMode
@@ -83,9 +87,13 @@ fun SnipActionSheet(
     val bar by viewModel.bar.collectAsStateWithLifecycle()
     val mode by viewModel.responseMode.collectAsStateWithLifecycle()
     var instruction by rememberSaveable { mutableStateOf("") }
+    // The field keeps its text after sending, so only a change since the last send counts as unsent.
+    var sentInstruction by rememberSaveable { mutableStateOf("") }
     /** [SnipResult.Done.runId] of the exchange being discussed, or -1 while the result view is shown. */
     var chatRunId by rememberSaveable { mutableIntStateOf(-1) }
-    val thumbnail = remember(acting.crop) { acting.crop.asImageBitmap() }
+    val thumbnail = remember(acting.preview) { acting.preview.asImageBitmap() }
+    val busy = result is SnipResult.Loading || result is SnipResult.Streaming
+    val runningActionLabel = (result as? SnipResult.Loading)?.actionLabel ?: (result as? SnipResult.Streaming)?.actionLabel
 
     // COPY and SHARE act automatically when the result arrives; SHOW just displays it.
     LaunchedEffect(result) {
@@ -104,6 +112,12 @@ fun SnipActionSheet(
     val chatting = done != null && done.runId == chatRunId
 
     AipbBottomSheet(onDismiss = onClose) {
+        // A running request or an unsent instruction makes swipe / scrim / back ask before closing (see AipbBottomSheet).
+        ReportToDismissGuard(
+            "snip",
+            requestInFlight = result is SnipResult.Loading || result is SnipResult.Streaming,
+            draft = instruction.takeUnless { it == sentInstruction }.orEmpty(),
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -115,11 +129,13 @@ fun SnipActionSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(AipbIcons.Crop, contentDescription = null, modifier = Modifier.size(20.dp), tint = Aipb.extra.cyan)
                 Text(
-                    "${acting.crop.width} × ${acting.crop.height} · PNG",
+                    // What actually goes out: its size and format, and the selected size when it was shrunk.
+                    acting.payload.info.label(),
                     style = AipbMono,
-                    modifier = Modifier.padding(start = 8.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp, end = 4.dp),
                 )
-                Spacer(Modifier.weight(1f))
                 if (chatting) {
                     TextAction("Back to result", onClick = { chatRunId = -1 })
                 } else {
@@ -175,7 +191,7 @@ fun SnipActionSheet(
                             ActionChip(
                                 label = action.label,
                                 iconId = action.icon,
-                                selected = (result as? SnipResult.Loading)?.actionLabel == action.label,
+                                selected = runningActionLabel == action.label,
                                 onClick = { viewModel.run(action) },
                             )
                         }
@@ -189,11 +205,20 @@ fun SnipActionSheet(
                             TextAction("Stop", onClick = viewModel::stop)
                         }
 
+                        is SnipResult.Streaming -> StreamingBlock(current.text, onStop = viewModel::stop)
+
+                        is SnipResult.Incomplete -> PartialAnswerBlock(
+                            text = current.text,
+                            failure = current.failure,
+                            onCopy = { context.copyToClipboard(current.text) },
+                            onRetry = viewModel::retry,
+                        )
+
                         is SnipResult.Done -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Panel(accent = AipbAccent.Cyan) {
                                 Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                                    // TODO(markdown): render Markdown here.
-                                    SelectionContainer { Text(current.text, style = MaterialTheme.typography.bodyLarge) }
+                                    // Shown with its Markdown; Copy, Share and the chat seed all use the original text.
+                                    SelectionContainer { MarkdownText(current.text) }
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -211,8 +236,9 @@ fun SnipActionSheet(
 
                         is SnipResult.Error -> ErrorPanel(
                             message = current.message,
+                            detail = current.detail,
                             missingApiKey = current.missingApiKey,
-                            onRetry = { viewModel.retake() },
+                            onRetry = viewModel::retry,
                             onOpenSettings = onOpenSetup,
                         )
                     }
@@ -221,8 +247,11 @@ fun SnipActionSheet(
                         value = instruction,
                         onValueChange = { instruction = it },
                         placeholder = "Ask about this image…",
-                        onSend = { viewModel.runCustom(instruction) },
-                        enabled = result !is SnipResult.Loading,
+                        onSend = {
+                            viewModel.runCustom(instruction)
+                            sentInstruction = instruction
+                        },
+                        enabled = !busy,
                     )
                 }
             }
@@ -246,7 +275,7 @@ private fun SnipChat(
     val container = remember(context) { (context.applicationContext as AipbApp).container }
     val chat: ChatViewModel = viewModel(
         key = "snip-chat-${done.runId}",
-        factory = SnipChatViewModelFactory(container, done, acting.pngBase64),
+        factory = SnipChatViewModelFactory(container, done, acting.payload),
     )
     ChatMode(
         viewModel = chat,
@@ -255,6 +284,7 @@ private fun SnipChat(
         onOpenSetup = onOpenSetup,
         onEditActions = onEditActions,
         header = { SnipChatHeader(thumbnail) },
+        renderMarkdown = true,
     )
 }
 

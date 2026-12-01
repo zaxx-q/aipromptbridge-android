@@ -1,6 +1,7 @@
 package com.aipromptbridge.feature.snip
 
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -16,11 +17,10 @@ import com.aipromptbridge.core.prompt.ResponseMode
 import com.aipromptbridge.core.prompt.ResultDestination
 import com.aipromptbridge.core.settings.toResponseMode
 import com.aipromptbridge.core.provider.FailureKind
+import com.aipromptbridge.core.provider.FailureMessages
 import com.aipromptbridge.core.provider.GenerateResult
 import com.aipromptbridge.core.snip.PixelRect
 import com.aipromptbridge.core.tool.ToolId
-import java.io.ByteArrayOutputStream
-import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,13 +33,32 @@ import kotlinx.coroutines.withContext
 sealed interface SnipStage {
     data object Capturing : SnipStage
     data class Selecting(val screenshot: Bitmap) : SnipStage
-    data class Acting(val screenshot: Bitmap, val crop: Bitmap, val pngBase64: String) : SnipStage
+
+    /**
+     * [screenshot] stays for the backdrop and for Retake. [preview] is the selected region as it was prepared for upload
+     * (shrunk when large), so the thumbnail shows what the model gets; it is the only copy of the region we keep.
+     * When the selection is the whole screen and nothing was shrunk, [preview] may be the same object as [screenshot].
+     */
+    data class Acting(val screenshot: Bitmap, val preview: Bitmap, val payload: SnipPayload) : SnipStage
     data class Failed(val message: String) : SnipStage
 }
 
+/**
+ * Idle -> Loading -> [Streaming ->] Done | Incomplete | Error. [Streaming] only happens when the request streams; the
+ * COPY / SHARE response modes act on [Done] only, never on text that is still being written.
+ */
 sealed interface SnipResult {
     data object Idle : SnipResult
     data class Loading(val actionLabel: String) : SnipResult
+
+    /** The answer so far, while it is being written. */
+    data class Streaming(val actionLabel: String, val text: String) : SnipResult
+
+    /**
+     * The answer broke off after text had been shown: Stop was pressed ([failure] = null) or the request failed.
+     * Kept for reading and copying; it is not copied, shared or recorded automatically, and it cannot be continued in chat.
+     */
+    data class Incomplete(val actionLabel: String, val text: String, val failure: String?) : SnipResult
     data class Done(
         val text: String,
         val destination: ResultDestination,
@@ -50,15 +69,28 @@ sealed interface SnipResult {
         /** What was asked: the custom instruction, or else the action's task. Becomes the first chat message. */
         val request: String,
     ) : SnipResult
-    data class Error(val message: String, val missingApiKey: Boolean) : SnipResult
+    /** [message] says what to do; [detail] is the provider's own text, for anyone who needs it. */
+    data class Error(val message: String, val missingApiKey: Boolean, val detail: String? = null) : SnipResult
 }
 
+/**
+ * State of one Snip flow. Scoped to [SnipActivity], so it survives rotation and is dropped when the activity finishes.
+ *
+ * Memory: the full-screen frame (about 10 MB) is referenced only from [SnipStage] here (the capture bus hands it over and
+ * forgets it, see [CaptureBus]). Nothing is static, so everything here becomes garbage with this ViewModel. There is
+ * deliberately no `onCleared()` that recycles the bitmaps: a worker may still be encoding from the screenshot at that
+ * moment, and recycling it under the worker would crash; the GC frees the pixels once the references are gone.
+ */
 class SnipViewModel(
     private val engine: AiEngine,
     private val catalog: PromptCatalog,
     private val history: HistoryRecorder,
     /** From Settings > Default response mode. */
     initialResponseMode: ResponseMode = ResponseMode.SHOW,
+    /** Crop + shrink + encode. A parameter so tests can replace the Android-bound part. */
+    private val encoder: (Bitmap, PixelRect) -> EncodedSnip = SnipImageEncoder::encode,
+    /** Receives one line (sizes and byte counts only) per prepared payload. Null in release builds: nothing is logged. */
+    private val payloadLog: ((String) -> Unit)? = null,
 ) : ViewModel() {
 
     private val _stage = MutableStateFlow<SnipStage>(SnipStage.Capturing)
@@ -75,7 +107,21 @@ class SnipViewModel(
     val responseMode: StateFlow<ResponseMode> = _responseMode.asStateFlow()
 
     private var job: Job? = null
+    private var cropJob: Job? = null
     private var runCounter = 0
+
+    /**
+     * True once [SnipActivity] has started the capture flow for this ViewModel. A restored activity whose ViewModel never
+     * did is left over from a process death (the screenshot died with the process and none is coming), see [SnipActivity.onCreate].
+     * A plain rotation keeps this ViewModel, so the flag is still set then.
+     */
+    var captureStarted = false
+        private set
+
+    fun onCaptureStarted() {
+        captureStarted = true
+    }
+
     @Volatile private var customAction: PromptAction? = null
 
     init {
@@ -86,27 +132,30 @@ class SnipViewModel(
         }
     }
 
-    /** Only the first event after start matters; later (replayed) events are ignored. */
+    /** Only the first event after start matters; later events are ignored (a late frame is recycled, nobody else holds it). */
     fun onCaptureEvent(event: CaptureEvent) {
-        if (_stage.value !is SnipStage.Capturing) return
+        if (_stage.value !is SnipStage.Capturing) {
+            if (event is CaptureEvent.Frame) event.bitmap.recycle()
+            return
+        }
         _stage.value = when (event) {
             is CaptureEvent.Frame -> SnipStage.Selecting(event.bitmap)
             is CaptureEvent.Failed -> SnipStage.Failed(event.reason)
         }
     }
 
-    /** Crops the screenshot and PNG-encodes it OFF the main thread. */
+    /**
+     * Crops the selected region, shrinks it if it is large and encodes it, all OFF the main thread (see [SnipImageEncoder]).
+     * A second confirm while the first is still being prepared is ignored, so one tap never costs two encodes.
+     */
     fun onSelection(rect: PixelRect) {
         val selecting = _stage.value as? SnipStage.Selecting ?: return
-        viewModelScope.launch {
-            val acting = withContext(Dispatchers.Default) {
-                val crop = Bitmap.createBitmap(selecting.screenshot, rect.left, rect.top, rect.width, rect.height)
-                val bytes = ByteArrayOutputStream().also { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-                // TODO(size): downscale very large crops before encoding to keep requests small and fast.
-                SnipStage.Acting(selecting.screenshot, crop, Base64.getEncoder().encodeToString(bytes))
-            }
+        if (cropJob?.isActive == true) return
+        cropJob = viewModelScope.launch {
+            val encoded = withContext(Dispatchers.Default) { encoder(selecting.screenshot, rect) }
+            payloadLog?.invoke(encoded.payload.info.debugLine())
             _result.value = SnipResult.Idle
-            _stage.value = acting
+            _stage.value = SnipStage.Acting(selecting.screenshot, encoded.preview, encoded.payload)
         }
     }
 
@@ -122,9 +171,12 @@ class SnipViewModel(
         _responseMode.value = mode
     }
 
+    private var lastRun: Pair<PromptAction, String?>? = null
+
     fun run(action: PromptAction, custom: String? = null) {
         val acting = _stage.value as? SnipStage.Acting ?: return
         job?.cancel()
+        lastRun = action to custom
         val runId = ++runCounter
         val request = custom?.trim().takeUnless { it.isNullOrBlank() } ?: action.task.ifBlank { action.label }
         _result.value = SnipResult.Loading(action.label)
@@ -133,10 +185,12 @@ class SnipViewModel(
                 ToolId.SNIP,
                 PromptRequest(
                     action = action,
-                    input = PromptInput.Image("image/png", acting.pngBase64),
+                    input = PromptInput.Image(acting.payload.mimeType, acting.payload.base64),
                     customInstruction = custom,
                     responseMode = _responseMode.value,
                 ),
+                // Called on the main thread, at most ~20 times a second, and never after this job ends or is cancelled.
+                onPartial = { partial -> _result.value = SnipResult.Streaming(action.label, partial) },
             )
             _result.value = when (val result = outcome.result) {
                 is GenerateResult.Success -> {
@@ -145,8 +199,14 @@ class SnipViewModel(
                     history.recordSnip(action.id, action.label, request, text)
                     SnipResult.Done(text, outcome.destination, runId, action.id, action.label, request)
                 }
-                is GenerateResult.Failure ->
-                    SnipResult.Error(result.message, missingApiKey = result.kind == FailureKind.NO_API_KEY)
+                is GenerateResult.Failure -> {
+                    val said = FailureMessages.describe(result)
+                    if (result.partialText.isNotBlank()) {
+                        SnipResult.Incomplete(action.label, result.partialText, failure = said.message)
+                    } else {
+                        SnipResult.Error(said.message, missingApiKey = result.kind == FailureKind.NO_API_KEY, detail = said.detail)
+                    }
+                }
             }
         }
     }
@@ -156,9 +216,20 @@ class SnipViewModel(
         run(action, instruction)
     }
 
+    /** Asks again with the same action and instruction on the same region (after an error or a stopped answer). */
+    fun retry() {
+        lastRun?.let { (action, custom) -> run(action, custom) }
+    }
+
+    /** Cancels the request (closing the connection). Text already on screen stays, as [SnipResult.Incomplete]. */
     fun stop() {
+        val shown = _result.value as? SnipResult.Streaming
         job?.cancel()
-        _result.value = SnipResult.Idle
+        _result.value = if (shown != null && shown.text.isNotBlank()) {
+            SnipResult.Incomplete(shown.actionLabel, shown.text.trim(), failure = null)
+        } else {
+            SnipResult.Idle
+        }
     }
 }
 
@@ -170,5 +241,6 @@ class SnipViewModelFactory(private val container: AppContainer) : ViewModelProvi
             container.promptCatalog,
             container.historyRecorder,
             container.settingsStore.current.defaultResponse.toResponseMode(),
+            payloadLog = if (container.isDebuggable) { line -> Log.d("SnipPayload", line) } else null,
         ) as T
 }

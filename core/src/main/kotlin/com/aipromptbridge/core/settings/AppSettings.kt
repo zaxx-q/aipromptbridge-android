@@ -51,6 +51,12 @@ data class AppSettings(
      * Chat sessions are saved regardless, as they always were; turning this off does not touch what is already stored.
      */
     val historyEnabled: Boolean = true,
+    /**
+     * Master switch for streaming: show Chat, Snip and Text Edit answers as they are written. On by default. A request
+     * streams only if the profile's own `streaming` switch is on as well, so turning this off is the quick way to get the
+     * old request-and-wait behaviour everywhere (for example behind a proxy that buffers responses).
+     */
+    val streamingEnabled: Boolean = true,
 )
 
 interface SettingsRepository {

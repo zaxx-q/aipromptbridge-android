@@ -16,6 +16,12 @@ data class ChatSeed(
     /** The answer already received; shown as the first assistant message. */
     val assistantText: String,
 ) {
+    /** The two messages a seeded session starts with, so the session can be created (and stored) in one go. */
+    fun toStoredMessages(): List<StoredMessage> = listOf(
+        StoredMessage(Role.USER.name.lowercase(), userText),
+        StoredMessage(Role.ASSISTANT.name.lowercase(), assistantText),
+    )
+
     companion object {
         fun forAction(actionLabel: String, request: String, result: String) = ChatSeed(
             userText = request,

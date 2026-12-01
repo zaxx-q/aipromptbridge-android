@@ -9,7 +9,6 @@ import com.aipromptbridge.core.history.HistoryRetention
 import com.aipromptbridge.core.history.toRecord
 import java.io.File
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 
 @Serializable
 internal data class HistoryFile(
@@ -20,13 +19,7 @@ internal data class HistoryFile(
 
 /** history.json: recorded action results plus favourite flags. A missing or unreadable file is simply "no history". */
 class FileHistoryRepository(private val file: File) : HistoryRepository {
-    private fun read(): HistoryFile =
-        try {
-            if (file.exists()) CoreJson.json.decodeFromString(HistoryFile.serializer(), file.readText(Charsets.UTF_8))
-            else HistoryFile()
-        } catch (e: SerializationException) {
-            HistoryFile()
-        }
+    private fun read(): HistoryFile = file.readJsonOrNull(HistoryFile.serializer()) ?: HistoryFile()
 
     private fun write(data: HistoryFile) {
         file.writeTextAtomically(CoreJson.json.encodeToString(HistoryFile.serializer(), data))
@@ -47,6 +40,7 @@ class FileHistoryRepository(private val file: File) : HistoryRepository {
     @Synchronized
     override fun deleteRecord(id: Long) {
         val data = read()
+        if (data.records.none { it.id == id }) return
         write(
             data.copy(
                 records = data.records.filter { it.id != id },
@@ -65,6 +59,8 @@ class FileHistoryRepository(private val file: File) : HistoryRepository {
     /** Keeps [HistoryFile.nextId], so an id is never handed out twice, even after a clear. */
     @Synchronized
     override fun clear() {
-        write(HistoryFile(nextId = read().nextId))
+        val data = read()
+        if (data.records.isEmpty() && data.favorites.isEmpty()) return
+        write(HistoryFile(nextId = data.nextId))
     }
 }

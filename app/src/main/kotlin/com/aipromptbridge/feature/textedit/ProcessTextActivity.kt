@@ -58,7 +58,7 @@ class ProcessTextActivity : ComponentActivity() {
                 }
                 TextEditSheet(
                     viewModel = viewModel,
-                    chatViewModel = chatViewModel,
+                    chatViewModel = { chatViewModel }, // by viewModels: created on first use, i.e. when Chat is opened
                     onDismiss = { finish() },
                     onReplace = { replaceSelectionAndFinish(it) },
                     onCopy = { copyToClipboard(it) },

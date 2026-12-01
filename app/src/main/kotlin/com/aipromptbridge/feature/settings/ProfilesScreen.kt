@@ -52,6 +52,7 @@ import com.aipromptbridge.designsystem.PrimaryButton
 import com.aipromptbridge.designsystem.RowDivider
 import com.aipromptbridge.designsystem.SettingsRow
 import com.aipromptbridge.designsystem.StatusLabel
+import com.aipromptbridge.designsystem.SwitchRow
 import com.aipromptbridge.designsystem.TextAction
 import com.aipromptbridge.designsystem.subtitleWithMono
 import kotlinx.coroutines.Dispatchers
@@ -222,6 +223,7 @@ private fun ProfileForm(
     var temperature by rememberSaveable { mutableStateOf(initial.temperature?.toString().orEmpty()) }
     var maxTokens by rememberSaveable { mutableStateOf(initial.maxOutputTokens?.toString().orEmpty()) }
     var timeout by rememberSaveable { mutableStateOf(initial.requestTimeoutSeconds.toString()) }
+    var streaming by rememberSaveable { mutableStateOf(initial.streaming) }
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     var issues by remember { mutableStateOf<List<ProfileIssue>>(emptyList()) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -263,7 +265,7 @@ private fun ProfileForm(
             temperature = temperatureValue,
             maxOutputTokens = tokensValue,
             requestTimeoutSeconds = timeoutValue ?: ConnectionProfile.FALLBACK.requestTimeoutSeconds,
-            streaming = initial.streaming,
+            streaming = streaming,
             thinking = initial.thinking,
         )
         val found = extra + ProfileEditing.validate(draft, others)
@@ -411,6 +413,13 @@ private fun ProfileForm(
                         supportingText = errorFor(ProfileField.TIMEOUT)?.let { { Text(it) } },
                         shape = AipbShape.Field,
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                    SwitchRow(
+                        title = "Stream responses",
+                        subtitle = "Show this profile's answers as they are written. Settings > Stream responses must be on as well. " +
+                            "Turn this off if the provider or a proxy has trouble with streaming.",
+                        checked = streaming,
+                        onCheckedChange = { streaming = it },
                     )
                 }
 

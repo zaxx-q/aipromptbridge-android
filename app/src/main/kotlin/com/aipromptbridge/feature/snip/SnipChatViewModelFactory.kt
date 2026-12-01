@@ -16,7 +16,7 @@ import com.aipromptbridge.feature.textedit.ChatViewModel
 class SnipChatViewModelFactory(
     private val container: AppContainer,
     private val done: SnipResult.Done,
-    private val pngBase64: String,
+    private val payload: SnipPayload,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -30,7 +30,7 @@ class SnipChatViewModelFactory(
             origin = "snip:${done.actionId}",
             title = done.request.take(40).ifBlank { done.actionLabel },
             barTool = ToolId.SNIP,
-            image = ContentPart.Image("image/png", pngBase64),
+            image = ContentPart.Image(payload.mimeType, payload.base64), // the same encoding the first request used
             seed = ChatSeed.forAction(done.actionLabel, done.request, done.text),
         ) as T
 }

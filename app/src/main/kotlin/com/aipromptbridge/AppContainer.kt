@@ -1,6 +1,7 @@
 package com.aipromptbridge
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.util.Log
 import com.aipromptbridge.core.engine.AiEngine
 import com.aipromptbridge.core.history.HistoryRecorder
@@ -25,10 +26,12 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Wires :core to Android. Everything here is lazy so process start stays fast and nothing touches the disk
- * until a feature needs it. Features obtain it via `(application as AipbApp).container`.
+ * until a feature needs it ([warmUp] then pre-loads the two files every screen needs, off the main thread).
+ * Features obtain it via `(application as AipbApp).container`.
  *
  * Adding a feature that needs new shared services? Add them here.
  */
@@ -38,6 +41,27 @@ class AppContainer(context: Context) {
 
     /** Outlives any screen, so a save started just before the user navigates away is never cancelled half way. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Loads, on a background thread right after process start, the two files the first screen needs: settings.json (the
+     * theme must be known before the first frame) and prompts.json (every sheet reads it). Both holders are `lazy`, so
+     * when a screen asks first it simply waits for this same single load instead of starting a second one; when this
+     * finishes first, the main thread never touches the disk for them at all.
+     */
+    fun warmUp() {
+        appScope.launch {
+            try {
+                settingsStore.current // forces the lazy construction, which reads settings.json
+                promptCatalog.config()
+            } catch (e: Exception) {
+                // A failed warm-up only means the first screen loads the file itself, with the usual error handling.
+                Log.w("Startup", "Warm-up failed", e)
+            }
+        }
+    }
+
+    /** True for debug builds. Gates diagnostics (e.g. the Snip payload size line) so release builds log nothing extra. */
+    val isDebuggable: Boolean get() = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     val transport: HttpTransport by lazy { UrlConnectionTransport() }
 
@@ -53,7 +77,13 @@ class AppContainer(context: Context) {
     /** App preferences (theme, default response mode...). Reads settings.json once, on first access. */
     val settingsStore: SettingsStore by lazy { SettingsStore(FileSettingsRepository(File(dir, "settings.json"))) }
 
-    val engine: AiEngine by lazy { AiEngine(profileRepository, keyPools, promptCatalog, transport) }
+    val engine: AiEngine by lazy {
+        AiEngine(
+            profileRepository, keyPools, promptCatalog, transport,
+            // Read at the start of every request, so the Settings switch takes effect immediately.
+            streamingEnabled = { settingsStore.current.streamingEnabled },
+        )
+    }
 
     val historyRepository: HistoryRepository by lazy { FileHistoryRepository(File(dir, "history.json")) }
 

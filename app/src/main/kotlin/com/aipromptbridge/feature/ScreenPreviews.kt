@@ -43,6 +43,7 @@ private fun SettingsPreview() = AipbTheme {
             snipTileAdded = false,
             canRequestTile = true,
             historyEnabled = true,
+            streamingEnabled = true,
         ),
         callbacks = SettingsCallbacks(
             onBack = {},
@@ -54,6 +55,7 @@ private fun SettingsPreview() = AipbTheme {
             onOpenModifiers = {},
             onThemeChange = {},
             onDefaultResponseChange = {},
+            onStreamingEnabledChange = {},
             onOpenHistory = {},
             onHistoryEnabledChange = {},
             onClearHistory = {},
@@ -73,8 +75,9 @@ private fun SettingsNoKeysPreview() = AipbTheme {
             snipTileAdded = true,
             canRequestTile = true,
             historyEnabled = false,
+            streamingEnabled = false,
         ),
-        callbacks = SettingsCallbacks({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+        callbacks = SettingsCallbacks({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
     )
 }
 

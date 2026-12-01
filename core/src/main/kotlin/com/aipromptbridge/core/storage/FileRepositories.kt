@@ -6,21 +6,23 @@ import com.aipromptbridge.core.profile.ProfilesFile
 import com.aipromptbridge.core.prompt.PromptsConfig
 import com.aipromptbridge.core.prompt.PromptsRepository
 import java.io.File
-import kotlinx.serialization.SerializationException
 
 /**
  * File-backed repositories written against plain java.io.File, so they live in :core and are unit-tested on the JVM.
  * The Android app just passes `context.filesDir`-based files.
- * Corrupt/unreadable files are treated as "no data" (TODO: move the corrupt file aside as <name>.corrupt before overwriting).
+ *
+ * A missing file means "no data" (first run). An unreadable one is moved aside as `<name>.corrupt` and then also means
+ * "no data", so it is never overwritten without a trace. Saving something equal to what is already stored writes nothing.
  */
 class FileProfileRepository(private val file: File) : ProfileRepository {
+    /**
+     * The parsed file, kept after the first read: a request resolves its profile (profiles + active name) every time, and
+     * this process is the only writer, so re-reading and re-parsing the JSON for each call bought nothing.
+     */
+    private var cache: ProfilesFile? = null
+
     private fun read(): ProfilesFile =
-        try {
-            if (file.exists()) CoreJson.json.decodeFromString(ProfilesFile.serializer(), file.readText(Charsets.UTF_8))
-            else ProfilesFile()
-        } catch (e: SerializationException) {
-            ProfilesFile()
-        }
+        cache ?: (file.readJsonOrNull(ProfilesFile.serializer()) ?: ProfilesFile()).also { cache = it }
 
     @Synchronized
     override fun profiles(): List<ConnectionProfile> = read().profiles
@@ -30,20 +32,16 @@ class FileProfileRepository(private val file: File) : ProfileRepository {
 
     @Synchronized
     override fun save(profiles: List<ConnectionProfile>, activeName: String?) {
-        val text = CoreJson.json.encodeToString(ProfilesFile.serializer(), ProfilesFile(activeName, profiles))
-        file.writeTextAtomically(text)
+        val data = ProfilesFile(activeName, profiles)
+        if (data == read()) return
+        file.writeTextAtomically(CoreJson.json.encodeToString(ProfilesFile.serializer(), data))
+        cache = data
     }
 }
 
 class FilePromptsRepository(private val file: File) : PromptsRepository {
     @Synchronized
-    override fun load(): PromptsConfig? =
-        try {
-            if (file.exists()) CoreJson.json.decodeFromString(PromptsConfig.serializer(), file.readText(Charsets.UTF_8))
-            else null
-        } catch (e: SerializationException) {
-            null
-        }
+    override fun load(): PromptsConfig? = file.readJsonOrNull(PromptsConfig.serializer())
 
     @Synchronized
     override fun save(config: PromptsConfig) {

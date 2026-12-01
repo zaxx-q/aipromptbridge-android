@@ -2,15 +2,18 @@ package com.aipromptbridge.core.provider
 
 import com.aipromptbridge.core.http.HttpRequest
 import com.aipromptbridge.core.http.HttpTransport
+import com.aipromptbridge.core.http.SseEvent
 import com.aipromptbridge.core.keys.KeyPool
 import com.aipromptbridge.core.model.ContentPart
 import com.aipromptbridge.core.model.Role
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -32,9 +35,27 @@ class GeminiProvider(
     retryPolicy: RetryPolicy = RetryPolicy(),
 ) : AiProvider(baseUrl, keyPool, transport, retryPolicy) {
 
-    override fun buildHttpRequest(request: GenerateRequest, apiKey: String): HttpRequest {
-        val modelId = request.model.removePrefix("models/")
-        val url = "${baseUrl.trimEnd('/')}/models/$modelId:generateContent"
+    override fun buildHttpRequest(request: GenerateRequest, apiKey: String): HttpRequest = HttpRequest(
+        url = "${baseUrl.trimEnd('/')}/models/${modelId(request)}:generateContent",
+        headers = jsonHeaders("x-goog-api-key" to apiKey),
+        body = requestBody(request).toString(),
+    )
+
+    override val supportsStreaming: Boolean get() = true
+
+    /** `streamGenerateContent` takes the exact same body; `alt=sse` makes the response Server-Sent Events (see [GeminiStreamDecoder]). */
+    override fun buildStreamHttpRequest(request: GenerateRequest, apiKey: String): HttpRequest = HttpRequest(
+        url = "${baseUrl.trimEnd('/')}/models/${modelId(request)}:streamGenerateContent?alt=sse",
+        headers = jsonHeaders("x-goog-api-key" to apiKey),
+        body = requestBody(request).toString(),
+    )
+
+    override fun newStreamDecoder(): StreamDecoder = GeminiStreamDecoder()
+
+    private fun modelId(request: GenerateRequest): String = request.model.removePrefix("models/")
+
+    private fun requestBody(request: GenerateRequest): JsonObject {
+        val modelId = modelId(request)
 
         val systemText = request.messages
             .filter { it.role == Role.SYSTEM }
@@ -92,34 +113,10 @@ class GeminiProvider(
             }
             if (generationConfig.isNotEmpty()) put("generationConfig", generationConfig)
         }
-
-        return HttpRequest(
-            url = url,
-            headers = jsonHeaders("x-goog-api-key" to apiKey),
-            body = body.toString(),
-        )
+        return body
     }
 
-    override fun parseResponse(body: String): ParsedResponse {
-        val root = parseJsonObject(body)
-
-        val blockReason = root["promptFeedback"]?.jsonObject?.get("blockReason")?.jsonPrimitive?.contentOrNull
-        if (blockReason != null) throw ProviderParseException("Prompt was blocked by Gemini ($blockReason)")
-
-        val parts = root["candidates"]?.jsonArray?.firstOrNull()
-            ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray
-
-        val text = parts.orEmpty().mapNotNull { element ->
-            val part = element.jsonObject
-            val isThought = part["thought"]?.jsonPrimitive?.booleanOrNull == true
-            if (isThought) null else part["text"]?.jsonPrimitive?.contentOrNull
-        }.joinToString("")
-
-        val usage = root["usageMetadata"]?.jsonObject?.let {
-            UsageData(it.intOrZero("promptTokenCount"), it.intOrZero("candidatesTokenCount"), it.intOrZero("totalTokenCount"))
-        }
-        return ParsedResponse(text, usage)
-    }
+    override fun parseResponse(body: String): ParsedResponse = parseGeminiResponse(parseJsonObject(body))
 
     private fun textPart(text: String): JsonObject = buildJsonObject { put("text", text) }
 
@@ -127,5 +124,81 @@ class GeminiProvider(
 
     private companion object {
         val LEGACY_GEMMA = Regex("^gemma-?[123]")
+    }
+}
+
+/** One `GenerateContentResponse`: the whole body when not streaming, one event's data when streaming. */
+internal fun parseGeminiResponse(root: JsonObject): ParsedResponse {
+    val blockReason = root["promptFeedback"]?.jsonObject?.get("blockReason")?.jsonPrimitive?.contentOrNull
+    if (blockReason != null) throw ProviderParseException("Prompt was blocked by Gemini ($blockReason)")
+
+    val parts = root["candidates"]?.jsonArray?.firstOrNull()
+        ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray
+
+    val text = parts.orEmpty().mapNotNull { element ->
+        val part = element.jsonObject
+        val isThought = part["thought"]?.jsonPrimitive?.booleanOrNull == true
+        if (isThought) null else part["text"]?.jsonPrimitive?.contentOrNull
+    }.joinToString("")
+
+    val usage = root["usageMetadata"]?.jsonObject?.let {
+        UsageData(it.intOrZero("promptTokenCount"), it.intOrZero("candidatesTokenCount"), it.intOrZero("totalTokenCount"))
+    }
+    return ParsedResponse(text, usage)
+}
+
+/**
+ * Reads `streamGenerateContent?alt=sse`: every event's data is one `GenerateContentResponse`, the same shape the
+ * non-streaming call returns in one piece, so [parseGeminiResponse] does the extracting (text parts that are not thoughts,
+ * usage, a blocked prompt).
+ *
+ * The docs (https://ai.google.dev/gemini-api/docs/generate-content/text-generation, read 2026-11-30) describe the stream as
+ * "a stream of GenerateContentResponse instances" and define no end marker. A chunk's `finishReason` is read as the end
+ * when present, but its absence is NOT treated as a cut-off ([requiresEndMarker] is false): that part is unverified against
+ * a live stream here, and guessing wrong would turn every Gemini answer into an error.
+ *
+ * `CONTINUATION` (a long answer that hit the per-request cap and expects a follow-up request carrying a continuation
+ * token, per https://ai.google.dev/gemini-api/docs/generate-content/long-decode) is an unfinished answer, which this app does
+ * not continue, so it is reported instead of passed off as complete.
+ */
+internal class GeminiStreamDecoder : StreamDecoder() {
+    override val requiresEndMarker: Boolean get() = false
+
+    override fun decode(event: SseEvent): List<StreamPiece> {
+        if (event.data.isBlank()) return emptyList()
+        val root = try {
+            Json.parseToJsonElement(event.data).jsonObject
+        } catch (e: Exception) {
+            return listOf(StreamPiece.Error("Could not read part of the response from Gemini", StreamErrorKind.BLOCKED))
+        }
+
+        root["error"]?.let { error ->
+            val details = (error as? JsonObject)
+            val message = details?.get("message")?.jsonPrimitive?.contentOrNull ?: "Gemini reported an error"
+            val status = details?.get("status")?.jsonPrimitive?.contentOrNull
+            val code = details?.get("code")?.jsonPrimitive?.intOrNull
+            return listOf(StreamPiece.Error(message, classifyStreamError(status, code)))
+        }
+
+        val parsed = try {
+            parseGeminiResponse(root)
+        } catch (e: ProviderParseException) {
+            return listOf(StreamPiece.Error(e.message ?: "Blocked by Gemini", StreamErrorKind.BLOCKED))
+        }
+
+        val pieces = mutableListOf<StreamPiece>()
+        if (parsed.content.isNotEmpty()) pieces += StreamPiece.Text(parsed.content)
+        parsed.usage?.let { pieces += StreamPiece.Usage(it) }
+        val finishReason = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("finishReason")?.jsonPrimitive?.contentOrNull
+        when (finishReason) {
+            null, "FINISH_REASON_UNSPECIFIED" -> Unit
+            "CONTINUATION" -> pieces += StreamPiece.Error(
+                "The answer reached the length Gemini returns in one request. Ask for something shorter, or lower the answer length.",
+                StreamErrorKind.OTHER,
+            )
+            else -> pieces += StreamPiece.Finished()
+        }
+        return pieces
     }
 }

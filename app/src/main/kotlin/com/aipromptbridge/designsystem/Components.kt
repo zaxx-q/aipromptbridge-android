@@ -30,15 +30,23 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +72,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.aipromptbridge.core.diff.DiffKind
 import com.aipromptbridge.core.diff.DiffSegment
+import com.aipromptbridge.core.profile.ProfilePickerState
+import com.aipromptbridge.core.sheet.DismissReason
+import com.aipromptbridge.core.sheet.SheetDismissPolicy
 
 /*
  * Shared building blocks of the "Signal Glass" look (see Color.kt / Effects.kt). Rules kept from the original system:
@@ -463,19 +474,101 @@ fun SkeletonLines(modifier: Modifier = Modifier) {
     }
 }
 
-/** Small capsule showing the active connection profile; model ids are measurements, hence monospace. */
+/**
+ * Small capsule showing the connection profile the next request will use; model ids are measurements, hence monospace.
+ * With [onClick] it is a control (see [ProfilePickerChip]): a chevron says so and the touch target grows to 48dp.
+ */
 @Composable
-fun ProfileChip(text: String, modifier: Modifier = Modifier) {
+fun ProfileChip(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val source = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = if (onClick == null) 40.dp else 48.dp)
+            .pressScale(source)
+            .clip(AipbShape.Pill)
             .glassSurface(AipbShape.Pill, strong = true)
+            .then(
+                if (onClick == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clickable(
+                            interactionSource = source,
+                            indication = LocalIndication.current,
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
+                        .semantics { contentDescription = "Connection profile $text. Change it for this request." }
+                },
+            )
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         PulseDot(Aipb.extra.accent(AipbAccent.Blue), pulsing = false, dotSize = 6.dp)
-        Text(text, style = AipbMono, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text,
+            style = AipbMono,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (onClick != null) {
+            Icon(
+                AipbIcons.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The profile chip as a picker: tap to choose a profile for THIS popup only ("Default" = the active one). The menu rows show
+ * what the desktop tooltip showed (provider, model, parameters). Not a control (plain chip) when there is nothing to choose
+ * between or while [enabled] is false (a request is running, so changing it would mislabel that request).
+ */
+@Composable
+fun ProfilePickerChip(
+    state: ProfilePickerState,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        ProfileChip(
+            text = state.label,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = if (state.canChoose && enabled) ({ open = true }) else null,
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            state.choices.forEach { choice ->
+                val chosen = choice.name == state.selected
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(choice.title, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                choice.detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    trailingIcon = if (chosen) ({ Icon(AipbIcons.Check, contentDescription = "Selected") }) else null,
+                    onClick = {
+                        open = false
+                        onSelect(choice.name)
+                    },
+                    modifier = Modifier.semantics { selected = chosen },
+                )
+            }
+        }
     }
 }
 
@@ -506,15 +599,36 @@ fun AipbExtendedFab(text: String, icon: ImageVector, onClick: () -> Unit, modifi
 /**
  * Standard bottom sheet used by TextEdit and Snip: 28dp top corners, an opaque dark surface (text contrast does not
  * depend on what is behind it) with a faint aurora at the top and a bright rim line, themed scrim, IME + nav bar aware.
+ *
+ * Accidental dismissal: a swipe down, a tap on the scrim and the back gesture all end as a request for the sheet to settle
+ * Hidden. While the content reports something at stake ([ReportToDismissGuard]: a request in flight, unsent text) that
+ * request is vetoed and a confirmation is shown instead. The sheet's own close button calls [onDismiss] directly: it is
+ * deliberate, so it is not asked about. Nothing at stake: all three close as before.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AipbBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val guard = remember { DismissGuard() }
+    var confirming by remember { mutableStateOf<DismissReason?>(null) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            val reason = guard.reason
+            if (target == SheetValue.Hidden && reason != null) {
+                confirming = reason
+                false // the veto: the sheet springs back
+            } else {
+                true
+            }
+        },
+    )
     val x = Aipb.extra
     val cs = MaterialTheme.colorScheme
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        // Reached only when the veto above did not apply; guarded again so a changed Material behaviour cannot bypass it.
+        onDismissRequest = { guard.reason?.let { confirming = it } ?: currentOnDismiss() },
         modifier = Modifier.border(
             width = 1.dp,
             brush = Brush.verticalGradient(0f to x.rimLight, 0.12f to x.glassEdge, 1f to x.hairline),
@@ -527,29 +641,45 @@ fun AipbBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -
         scrimColor = x.scrim,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(x.auroraA, x.auroraA.copy(alpha = 0f)),
-                            center = Offset(size.width * 0.15f, 0f),
-                            radius = size.width * 0.8f,
-                        ),
-                    )
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(x.auroraB, x.auroraB.copy(alpha = 0f)),
-                            center = Offset(size.width * 0.95f, 0f),
-                            radius = size.width * 0.6f,
-                        ),
-                    )
-                }
-                .navigationBarsPadding()
-                .imePadding(),
-        ) {
-            content()
+        CompositionLocalProvider(LocalDismissGuard provides guard) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        drawRect(
+                            Brush.radialGradient(
+                                listOf(x.auroraA, x.auroraA.copy(alpha = 0f)),
+                                center = Offset(size.width * 0.15f, 0f),
+                                radius = size.width * 0.8f,
+                            ),
+                        )
+                        drawRect(
+                            Brush.radialGradient(
+                                listOf(x.auroraB, x.auroraB.copy(alpha = 0f)),
+                                center = Offset(size.width * 0.95f, 0f),
+                                radius = size.width * 0.6f,
+                            ),
+                        )
+                    }
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
+                content()
+            }
         }
+    }
+
+    confirming?.let { reason ->
+        val copy = SheetDismissPolicy.confirmation(reason)
+        ConfirmDialog(
+            title = copy.title,
+            message = copy.message,
+            confirmLabel = copy.confirmLabel,
+            onConfirm = {
+                confirming = null
+                currentOnDismiss()
+            },
+            onDismiss = { confirming = null },
+        )
     }
 }

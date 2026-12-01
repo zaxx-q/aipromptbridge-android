@@ -1,5 +1,6 @@
 package com.aipromptbridge.core.provider
 
+import com.aipromptbridge.core.http.NetworkProblem
 import com.aipromptbridge.core.model.ChatMessage
 
 data class GenerationParams(
@@ -38,6 +39,13 @@ sealed interface GenerateResult {
         val kind: FailureKind,
         val statusCode: Int? = null,
         val retryCount: Int = 0,
+        /**
+         * Streaming only: the answer text that had already arrived (and been shown) when the request failed, trimmed.
+         * Empty for every failure of the non-streaming path and for streaming failures before the first text.
+         */
+        val partialText: String = "",
+        /** Set for [FailureKind.NETWORK]: what most likely went wrong, so the app can say something more useful than the raw text. */
+        val networkProblem: NetworkProblem? = null,
     ) : GenerateResult
 }
 

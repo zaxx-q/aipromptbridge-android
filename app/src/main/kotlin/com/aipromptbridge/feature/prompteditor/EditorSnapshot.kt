@@ -19,8 +19,3 @@ class EditorSnapshot(val tool: ToolPromptConfig, val defaults: ToolPromptConfig)
 /** May read and merge prompts.json on first use, so call off the main thread. */
 fun loadEditorSnapshot(container: AppContainer, tool: ToolId): EditorSnapshot =
     EditorSnapshot(container.promptCatalog.tool(tool), DefaultPrompts.build().tool(tool))
-
-fun toolTitle(tool: ToolId): String = when (tool) {
-    ToolId.TEXT_EDIT -> "Text"
-    ToolId.SNIP -> "Snip"
-}

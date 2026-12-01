@@ -10,5 +10,6 @@ class AipbApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.warmUp() // background thread: settings + prompts are read before a screen needs them
     }
 }

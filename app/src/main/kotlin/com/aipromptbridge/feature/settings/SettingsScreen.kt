@@ -100,6 +100,8 @@ data class SettingsUiState(
     val canRequestTile: Boolean,
     /** Whether new Text Edit / Snip & Ask results are saved to History. */
     val historyEnabled: Boolean,
+    /** Whether answers appear while they are written (a connection profile can still opt out for itself). */
+    val streamingEnabled: Boolean,
 )
 
 class SettingsCallbacks(
@@ -112,6 +114,7 @@ class SettingsCallbacks(
     val onOpenModifiers: () -> Unit,
     val onThemeChange: (ThemeMode) -> Unit,
     val onDefaultResponseChange: (DefaultResponse) -> Unit,
+    val onStreamingEnabledChange: (Boolean) -> Unit,
     val onOpenHistory: () -> Unit,
     val onHistoryEnabledChange: (Boolean) -> Unit,
     /** Called after the user confirmed the "Clear history" dialog. */
@@ -255,6 +258,14 @@ fun SettingsContent(state: SettingsUiState, callbacks: SettingsCallbacks) {
                     accent = AipbAccent.Mint,
                     onClick = { showResponse = true },
                     trailing = { RowValue(responseLabel(state.defaultResponse)) },
+                )
+                RowDivider()
+                SwitchRow(
+                    title = "Stream responses",
+                    subtitle = "Show answers as they are written. Turn off to wait for the whole answer. A profile can also turn this off for itself.",
+                    checked = state.streamingEnabled,
+                    onCheckedChange = callbacks.onStreamingEnabledChange,
+                    icon = AipbIcons.Streaming,
                 )
                 RowDivider()
 
@@ -410,6 +421,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, navigate: (Scree
             snipTileAdded = settings.snipTileAdded,
             canRequestTile = Build.VERSION.SDK_INT >= 33,
             historyEnabled = settings.historyEnabled,
+            streamingEnabled = settings.streamingEnabled,
         ),
         callbacks = SettingsCallbacks(
             onBack = onBack,
@@ -427,6 +439,9 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit, navigate: (Scree
             },
             onDefaultResponseChange = { mode ->
                 scope.launch(Dispatchers.IO) { container.settingsStore.update { it.copy(defaultResponse = mode) } }
+            },
+            onStreamingEnabledChange = { enabled ->
+                scope.launch(Dispatchers.IO) { container.settingsStore.update { it.copy(streamingEnabled = enabled) } }
             },
             onOpenHistory = { context.startActivity(Intent(context, HistoryActivity::class.java)) },
             onHistoryEnabledChange = { enabled ->

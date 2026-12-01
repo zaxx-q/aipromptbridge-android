@@ -45,6 +45,7 @@ import com.aipromptbridge.core.prompt.PromptInput
 import com.aipromptbridge.core.prompt.PromptRequest
 import com.aipromptbridge.core.prompt.PromptType
 import com.aipromptbridge.core.prompt.ResultDestination
+import com.aipromptbridge.core.provider.FailureMessages
 import com.aipromptbridge.core.provider.GenerateResult
 import com.aipromptbridge.core.tool.ToolId
 import com.aipromptbridge.designsystem.Aipb
@@ -265,7 +266,7 @@ private fun ActionForm(
                     val diff = if (outcome.destination == ResultDestination.REPLACE) WordDiff.diff(SAMPLE_TEXT, text) else null
                     TestState.Done(text, diff)
                 }
-                is GenerateResult.Failure -> TestState.Error(result.message)
+                is GenerateResult.Failure -> TestState.Error(FailureMessages.describe(result).full)
             }
         }
     }

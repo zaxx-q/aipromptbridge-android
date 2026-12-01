@@ -62,6 +62,14 @@ class SnipActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // Restored after the process was killed in the background: the screenshot died with it and no capture is coming,
+        // so this activity would sit on an empty transparent screen forever. (A plain rotation keeps the ViewModel, whose
+        // flag is then already set.) End the flow instead.
+        if (savedInstanceState != null && !viewModel.captureStarted) {
+            finish()
+            return
+        }
+
         setContent {
             AipbAppTheme((application as AipbApp).container.settingsStore) {
                 SnipScreen(
@@ -81,10 +89,17 @@ class SnipActivity : ComponentActivity() {
 
         // Only ask for consent on a fresh start (not after rotation / process-kept recreation).
         if (savedInstanceState == null) {
-            CaptureBus.reset()
+            CaptureBus.open()
+            viewModel.onCaptureStarted()
             val manager = getSystemService(MediaProjectionManager::class.java)
             consentLauncher.launch(manager.createScreenCaptureIntent())
         }
+    }
+
+    override fun onDestroy() {
+        // Leaving for good (not a rotation): a frame that is still waiting on the bus must not outlive this flow.
+        if (isFinishing) CaptureBus.close()
+        super.onDestroy()
     }
 }
 
@@ -92,8 +107,9 @@ class SnipActivity : ComponentActivity() {
 private fun SnipScreen(viewModel: SnipViewModel, onClose: () -> Unit, onOpenSetup: () -> Unit, onEditActions: () -> Unit) {
     val stage by viewModel.stage.collectAsStateWithLifecycle()
 
+    // The bus only signals that something arrived; taking it empties the bus, so it never keeps the frame.
     LaunchedEffect(Unit) {
-        CaptureBus.events.collect { event -> if (event != null) viewModel.onCaptureEvent(event) }
+        CaptureBus.arrivals.collect { CaptureBus.take()?.let(viewModel::onCaptureEvent) }
     }
 
     when (val current = stage) {

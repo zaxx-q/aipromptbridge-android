@@ -1,6 +1,7 @@
 package com.aipromptbridge.core.profile
 
 import com.aipromptbridge.core.provider.ProviderDefinition
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,8 +21,18 @@ data class ConnectionProfile(
     val temperature: Double? = null,
     val maxOutputTokens: Int? = null,
     val requestTimeoutSeconds: Int = 60,
-    // Reserved for future work (see README TODOs): streaming responses and thinking budgets.
-    val streaming: Boolean = false,
+    /**
+     * Show answers as they are written (server-sent events) instead of waiting for the whole answer. A request streams only
+     * when this AND Settings > "Stream responses" are on, and only where the caller can show partial text.
+     *
+     * Stored as `stream`, NOT as the old key `streaming`: until streaming was implemented that key was a reserved field
+     * that every profile wrote as `false`, so a stored `false` never meant "the user switched it off". Reading under a new
+     * name leaves all existing profiles at the default (on) once, and every choice made from now on is kept. Files written
+     * by this version are still readable by older builds (they ignore the unknown key).
+     */
+    @SerialName("stream")
+    val streaming: Boolean = true,
+    // Reserved for future work (see README TODOs): thinking budgets.
     val thinking: Boolean = false,
 ) {
     companion object {

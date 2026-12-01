@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -45,6 +46,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.aipromptbridge.core.snip.CropMath
 import com.aipromptbridge.core.snip.PixelRect
+import com.aipromptbridge.core.snip.SelectionBox
+import com.aipromptbridge.core.snip.SelectionEdit
+import com.aipromptbridge.core.snip.SelectionGrip
 import com.aipromptbridge.designsystem.Aipb
 import com.aipromptbridge.designsystem.AipbAccent
 import com.aipromptbridge.designsystem.AipbIcons
@@ -62,7 +66,9 @@ import com.aipromptbridge.designsystem.TextAction
  * rule-of-thirds lattice, mono pixel readout (a measurement). This screen always sits on top of an arbitrary screenshot,
  * so it uses the dark tokens in every theme.
  *
- * TODO(handles): after the first drag, allow resizing/moving the rectangle with corner handles.
+ * The first drag draws the rectangle. After that a drag that starts on a corner or an edge resizes it, one that starts
+ * inside moves it, and one that starts anywhere else draws a new rectangle. Which one a touch is, and what each does at the
+ * edges of the screen and at the minimum size, is decided by [SelectionEdit] (tested in :core).
  */
 @Composable
 fun RegionSelector(
@@ -82,18 +88,17 @@ private fun RegionSelectorContent(
     onCancel: () -> Unit,
     onConfirm: (PixelRect) -> Unit,
 ) {
-    var start by remember { mutableStateOf<Offset?>(null) }
-    var end by remember { mutableStateOf<Offset?>(null) }
+    var box by remember { mutableStateOf<SelectionBox?>(null) }
+    // While a drag is running: the part of the rectangle being moved, or null while the drag draws a NEW rectangle from [anchor].
+    var grip by remember { mutableStateOf<SelectionGrip?>(null) }
+    var anchor by remember { mutableStateOf(Offset.Zero) }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val image = remember(screenshot) { screenshot.asImageBitmap() }
     val density = LocalDensity.current
     val accent = SnipCyan
     val dim = Color(0xA3070913)
 
-    val s = start
-    val e = end
-    val selection: Rect? =
-        if (s != null && e != null) Rect(minOf(s.x, e.x), minOf(s.y, e.y), maxOf(s.x, e.x), maxOf(s.y, e.y)) else null
+    val selection: Rect? = box?.let { Rect(it.left, it.top, it.right, it.bottom) }
 
     val pixelRect: PixelRect? =
         if (selection != null && viewSize.width > 0 && viewSize.height > 0) {
@@ -105,6 +110,7 @@ private fun RegionSelectorContent(
         } else null
 
     val minSidePx = with(density) { 24.dp.toPx() }
+    val grabPx = with(density) { 24.dp.toPx() } // half of a 48 dp touch target, around every corner and edge
     val canConfirm = selection != null && selection.width >= minSidePx && selection.height >= minSidePx
 
     Box(Modifier.fillMaxSize().onSizeChanged { viewSize = it }) {
@@ -118,10 +124,28 @@ private fun RegionSelectorContent(
         Canvas(
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
+                .pointerInput(minSidePx, grabPx) {
                     detectDragGestures(
-                        onDragStart = { offset -> start = offset; end = offset },
-                        onDrag = { change, _ -> end = change.position },
+                        onDragStart = { offset ->
+                            val hit = box?.let { SelectionEdit.hitTest(it, offset.x, offset.y, grabPx) }
+                            grip = hit
+                            if (hit == null) {
+                                anchor = offset
+                                box = SelectionBox(offset.x, offset.y, offset.x, offset.y)
+                            }
+                        },
+                        onDrag = { change, delta ->
+                            change.consume()
+                            val current = box ?: return@detectDragGestures
+                            val width = viewSize.width.toFloat()
+                            val height = viewSize.height.toFloat()
+                            val held = grip
+                            box = if (held != null) {
+                                SelectionEdit.drag(current, held, delta.x, delta.y, width, height, minSidePx)
+                            } else {
+                                SelectionEdit.between(anchor.x, anchor.y, change.position.x, change.position.y, width, height)
+                            }
+                        },
                     )
                 },
         ) {
@@ -145,6 +169,7 @@ private fun RegionSelectorContent(
                 drawRect(accent, topLeft = selection.topLeft, size = selection.size, style = Stroke(width = 1.5.dp.toPx()))
                 drawCornerMarks(selection, accent.copy(alpha = 0.30f), length = 26.dp.toPx(), thickness = 8.dp.toPx())
                 drawCornerMarks(selection, accent, length = 24.dp.toPx(), thickness = 4.dp.toPx())
+                drawEdgeHandles(selection, accent, size = 10.dp.toPx(), minEdge = 96.dp.toPx())
             }
         }
 
@@ -162,7 +187,11 @@ private fun RegionSelectorContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(AipbIcons.Crop, contentDescription = null, modifier = Modifier.size(20.dp), tint = accent)
-            Text("Drag to select a region", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                if (selection == null) "Drag to select a region" else "Drag a corner or edge to adjust, the inside to move",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
 
         // Pixel readout, bottom-right of the selection (pixels of the REAL bitmap, not of the view)
@@ -216,6 +245,20 @@ private fun RegionSelectorContent(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+/** Small squares in the middle of each edge that is long enough to have room for one: the edge handles. */
+private fun DrawScope.drawEdgeHandles(rect: Rect, color: Color, size: Float, minEdge: Float) {
+    val half = size / 2f
+    fun handle(cx: Float, cy: Float) = drawRect(color, topLeft = Offset(cx - half, cy - half), size = Size(size, size))
+    if (rect.width >= minEdge) {
+        handle(rect.center.x, rect.top)
+        handle(rect.center.x, rect.bottom)
+    }
+    if (rect.height >= minEdge) {
+        handle(rect.left, rect.center.y)
+        handle(rect.right, rect.center.y)
     }
 }
 

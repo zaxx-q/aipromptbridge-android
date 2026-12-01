@@ -9,7 +9,8 @@
 
 | Task | Command | Notes |
 |------|---------|-------|
-| Core unit tests | `./gradlew :core:test` | 244 tests, pure JVM — run after any `:core` change |
+| Core unit tests | `./gradlew :core:test` | 441 tests, pure JVM — run after any `:core` change |
+| ViewModel unit tests | `./gradlew :app:testDebugUnitTest` | 12 tests (Text Edit, Chat); `SnipViewModel` holds `Bitmap`s and has none |
 | Build debug APK | `./gradlew :app:assembleDebug` | Requires Android SDK, `compileSdk = 37` |
 | Build release APK | `./gradlew :app:assembleRelease` | Signs with `keystore.properties` / env vars / debug fallback |
 | Full clean build | `./gradlew clean :core:test :app:assembleDebug` | |
@@ -33,10 +34,11 @@
 
 ```
 app/   Android module: Compose UI + OS integration
-  data/           KeystoreSecretCipher (AES-GCM), UrlConnectionTransport
-  designsystem/   Color, Type, Shape, Theme, Icons, Components, ListComponents, Inputs, Effects (glass/glow/backdrop), Circuit (hero scene)
+  data/           KeystoreSecretCipher (AES-GCM), UrlConnectionTransport (execute + SSE stream)
+  designsystem/   Color, Type, Shape, Theme, Icons, Components, ListComponents, Inputs, Effects (glass/glow/backdrop), Circuit (hero scene), DismissGuard
   feature/textedit/  ACTION_PROCESS_TEXT → TextEditSheet
-  feature/snip/      QS tile → capture → crop → action sheet
+  feature/snip/      QS tile → capture → crop (resize handles) → action sheet
+  feature/common/    ErrorPanel, StreamingBlock, MarkdownText, clipboard/share
   feature/settings/  Settings, Profiles, Keys screens
   feature/history/   History list (Compose), detail ViewModel + Parcelable
   feature/history/xml/  the ONE XML screen (disposable, see docs/DEVELOPMENT.md section 6)
@@ -44,13 +46,16 @@ app/   Android module: Compose UI + OS integration
   nav/             Screen destinations, NavViewModel
 core/  Pure Kotlin/JVM — NO android.* imports
   engine/AiEngine.kt   ONLY entry point features call for AI
-  provider/        AiProvider (template-method), Gemini/OpenAI/Anthropic
+  provider/        AiProvider (template-method; generate + generateStreaming), Gemini/OpenAI/Anthropic, StreamModels, FailureMessages
+  http/            HttpTransport (execute + stream), SseParser
+  markdown/        MarkdownLite (no library)
+  snip/            CropMath, SelectionEdit, SnipImageSizing, OneShotHandoff
   keys/            KeyPool (rotation), KeyRepository
   prompt/          PromptComposer, PromptMerge, PromptCatalog, DefaultPrompts(+Data)
   diff/WordDiff.kt LCS word diff for result view
   storage/         File-based repos, EncryptedFileKeyRepository
   history/         HistoryItem (sealed), HistoryService, Organizer, Recorder, Repository (pure logic)
-docs/              DEVELOPMENT.md (architecture), DESIGN_NOTES.md, ORIGINAL_NOTES.md
+docs/              DEVELOPMENT.md (architecture), STREAMING.md, SNIP_IMAGE_PIPELINE.md, DESIGN_NOTES.md, ORIGINAL_NOTES.md
 tools/             generate_default_prompts.py, contrast_audit.py
 ```
 
@@ -72,7 +77,9 @@ tools/             generate_default_prompts.py, contrast_audit.py
 |----------|------|
 | `:core` → `:app` | `:core` depends on nothing Android. All persistence uses `java.io.File`. |
 | Features → AI | Features call `AiEngine` only. `AiEngine` → `ProfileResolver` → `ProviderRegistry` → `AiProvider.generate` |
-| Provider subclasses | Only format request JSON and parse response JSON. Retry/rotation lives in `AiProvider.generate`. |
+| Provider subclasses | Only format request JSON and parse response JSON (and, for streaming, decode events). Retry/rotation lives in `AiProvider`. |
+| Streaming | Retry and key rotation only before the first text was shown; Stop keeps the shown text; the non-streaming path must stay untouched. See `docs/STREAMING.md`. |
+| Errors | Show `FailureMessages.describe(failure)` to people, never the raw `Failure.message` alone. |
 | Prompt editing | User edits mark actions `isDefault = false`. `PromptMerge` does 3-way merge on app updates. |
 
 ## Heuristics
@@ -162,4 +169,4 @@ Push to `main` (or tag `v*` / manual dispatch) → `tools/next_version.sh` compu
 
 ## Open Items
 
-TalkBack walkthrough, SSE streaming for chat, interactive crop resize handles. The Signal Glass redesign was written without an Android toolchain: compile it, then check the screens on a device (see CHANGELOG "Unreleased").
+Device check of everything written without a build (the Signal Glass redesign, see CHANGELOG "Unreleased"; `docs/STREAMING.md` §6 and `docs/SNIP_IMAGE_PIPELINE.md`), a bundled monospace font, TalkBack walkthrough, `SnipViewModel` tests, provider parameter updates, resume a chat from History.

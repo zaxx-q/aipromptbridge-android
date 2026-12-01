@@ -10,24 +10,31 @@ The project is structured into two Gradle modules to ensure clean boundaries and
 
 ```
 core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android: Compose UI + OS integration)
-  http/      HttpTransport interface (fakeable)                 AipbApp, AppContainer (manual DI, lazy singletons)
+  http/      HttpTransport (execute + stream), SseParser        AipbApp, AppContainer (manual DI, lazy singletons)
   model/     ChatMessage, Role, ContentPart (sealed)            data/        UrlConnectionTransport, KeystoreSecretCipher
   provider/  AiProvider (ABSTRACT, template-method retry)       designsystem/ Color/Type/Shape/Theme, AipbIcons, Components
              GeminiProvider, OpenAiCompatibleProvider,          feature/textedit/  ProcessTextActivity, TextEditSheet, ViewModel
-             AnthropicProvider, ProviderRegistry                feature/snip/      Tile, CaptureService, SnipActivity, selector, sheet
+             AnthropicProvider, ProviderRegistry,               feature/snip/      Tile, CaptureService, SnipActivity, selector, sheet
+             StreamModels, FailureMessages
   keys/      KeyPool (rotation), KeyRepository, KeyPoolRegistry feature/settings/  Settings, Profiles, Keys screens
-  profile/   ConnectionProfile, ProfileResolver                 feature/prompteditor/ Actions, ActionEdit, Modifiers screens
+  profile/   ConnectionProfile, ProfileResolver, ProfilePicker  feature/prompteditor/ Actions, ActionEdit, Modifiers screens
   prompt/    PromptAction/Group/Modifier/Config, PromptComposer,feature/common/    ErrorPanel, clipboard/share helpers
-             PromptMerge, PromptCatalog, DefaultPrompts(+Data)  nav/         Screen, Destination, NavViewModel
+             PromptMerge, PromptCatalog, DefaultPrompts(+Data)  designsystem/ also DismissGuard (guarded bottom sheet)
+                                                                nav/         Screen, Destination, NavViewModel
   session/   ChatSession, SessionRepository                     feature/history/ History list (Compose), detail ViewModel + Parcelable
   history/   HistoryItem (sealed), HistoryService/Organizer/    feature/history/xml/ the ONE XML screen (see section 6)
              Recorder/Repository, retention caps                tools/       AiTool + ToolRegistry
   diff/      WordDiff (LCS word diff for the result view)
-  snip/      CropMath (view -> bitmap pixel mapping)
+  snip/      CropMath (view -> bitmap pixels), SelectionEdit (resize/move handles),
+             SnipImageSizing (downscale maths), OneShotHandoff (full-screen bitmaps)
+  markdown/  MarkdownLite (answers shown with Markdown; no library)
+  sheet/     SheetDismissPolicy (when closing a sheet needs a confirmation)
   storage/   File*Repository, EncryptedFileKeyRepository
   engine/    AiEngine  <— the ONLY entry point features call
   tool/      ToolId (Text Edit, Snip)
 ```
+
+Unit tests of the ViewModels are in `app/src/test` (they need the `kotlinx-coroutines-test` test dependency, already in the version catalog).
 
 ### Request Flow (Text Edit)
 1. `ProcessTextActivity` receives `android.intent.action.PROCESS_TEXT`.
@@ -35,9 +42,10 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
 3. `PromptComposer.compose` builds the message payload (system instruction + active modifiers + action task + output rules + `<text_to_process>`).
 4. `ProfileResolver.resolve` determines the connection profile (action override → tool setting → global active profile → built-in fallback).
 5. `ProviderRegistry.create` instantiates the corresponding `AiProvider`.
-6. `AiProvider.generate` runs the request loop with automatic key rotation and retry delays on rate limits.
-7. `GenerateResult` returns to `TextEditViewModel`, which computes the LCS word diff using `WordDiff`.
-8. `TextEditSheet` renders the diff with additions highlighted and deletions struck.
+6. `AiProvider.generate` runs the request loop with automatic key rotation and retry delays on rate limits. When the request streams (see [STREAMING.md](STREAMING.md) for the four conditions), `AiProvider.generateStreaming` runs instead: the same retry/rotation rules, but only until the first text has been shown, and the text is handed to `onPartial` as it arrives.
+7. `GenerateResult` returns to `TextEditViewModel` (`Success` with the full text, or `Failure`, which carries `partialText` when a stream broke off after some text). The ViewModel computes the LCS word diff using `WordDiff` once the answer is complete.
+8. `TextEditSheet` renders the growing text while streaming, then the diff with additions highlighted and deletions struck.
+9. A failure is turned into words by `FailureMessages.describe` (what happened and what to try; the provider's own text is kept as a detail line).
 
 ### Dependency Rules
 - `:core` depends on nothing Android. All persistence uses `java.io.File` and is testable on the desktop JVM.
@@ -61,6 +69,14 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
 | **History stores text only, with caps** | Results are kept as text (never screenshots) so the file stays small and nothing sensitive is captured by accident. Caps (200 entries, 10,000 characters per text) bound `history.json` to a few MB; favorites are spared first. |
 | **History logic in `:core`, UI thin** | Search, filters, day grouping and retention are pure functions or small classes with an injectable clock and zone, so they are unit tested on the JVM. Screens only draw state from a ViewModel. |
 | **One XML screen, on purpose** | The History detail screen is XML + View Binding to satisfy a course checklist. It is isolated in one package and a few `history_detail_*` resources, with all logic in a ViewModel a Composable can reuse unchanged (section 6). |
+| **File repositories write only on change** | Every `File*Repository` compares what it would write with what is on disk and skips the write when nothing changed; first-run defaults are written once. Start-up reads and parsing run off the main thread (`AppContainer` warm-up). Tests count writes with counting repositories (`WriteOnChangeTest`). |
+| **Full-screen bitmaps live only as long as the Snip flow** | The captured screenshot is handed over once (`OneShotHandoff`), recycled when the flow ends or is cancelled, and never kept in a ViewModel field that outlives the screen. |
+| **Snip crops are downscaled before encoding** | `SnipImageSizing` (in `:core`, tested) caps the long edge at 1568 px and stops at a PNG budget; `SnipImageEncoder` picks PNG or JPEG. Constants, measurements and caveats: [SNIP_IMAGE_PIPELINE.md](SNIP_IMAGE_PIPELINE.md). The label under the preview states what is really sent. |
+| **Closing a sheet by accident is made hard** | `SheetDismissPolicy` (`:core`) decides when closing needs a confirmation (a running request, unsent typing); `DismissGuard` / `AipbBottomSheet` apply it to swipe, scrim tap and back. The explicit close button is deliberate and not guarded. |
+| **Profile picker in the Text Edit sheet** | `ProfilePicker` (`:core`) lists profiles for the dropdown; the choice applies to this sheet only (`sessionProfile` in `AiEngine`) and is recorded on a saved chat. Snip has no picker yet. |
+| **Streaming through the same engine** | `AiEngine.runAction` / `chat` take an optional `onPartial`. Without it nothing changes. Details and provider formats: [STREAMING.md](STREAMING.md). |
+| **Error texts explain, details stay** | `FailureMessages.describe` turns a `Failure` into plain words (bad key, rate limit, quota, no network, timeout, overloaded...); the provider's own text is shown below as a detail. `NetworkException.problem` reads the exception class names, so `:core` needs no Android types. |
+| **Markdown without a library** | `MarkdownLite` (`:core`) parses what models write (paragraphs, headings, lists, quotes, fenced code, bold/italic/code/links; tables as monospace rows). `MarkdownText` draws it. Used where an answer is only read (Snip result and chat), not in Text Edit, where *Replace* inserts the text into another app. Links are http(s)/mailto only; text over 20,000 characters is not parsed. |
 
 ---
 
@@ -75,6 +91,7 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
 - **Phase 7 (Snip & Ask):** MediaProjection foreground service capture, zero-flicker frame grab, interactive touch crop with live dimensions, action sheet with cropped preview, and "Continue in chat" image context passing. Verified on Android 15 (API 35).
 - **Phase 8 (Prompt Modifiers):** Real-time modifiers (Shorter, Formal, Variations, Language) injected dynamically into requests from the sheet tune toggle or dedicated editor.
 - **Phase 9 (History):** Unified history of Text Edit / Snip results and saved chats (section 3a), a Compose list screen, and an XML detail screen (section 6).
+- **Phase 10 (Hardening, streaming, polish):** write-on-change repositories and an off-main-thread start-up; Snip bitmap lifecycle; downscaling and encoding of crops; profile picker and guarded bottom sheet; streaming for Gemini, OpenAI-compatible and Anthropic with a Settings and a per-profile switch; plain-language error messages; Markdown in Snip; resize/move handles for the crop; ViewModel unit tests. **Written without a device or a Gradle build** (see the unverified lists in [STREAMING.md](STREAMING.md) section 6 and [SNIP_IMAGE_PIPELINE.md](SNIP_IMAGE_PIPELINE.md)); the `:core` code was compiled and tested with a local harness, the Compose code was only reviewed by reading.
 
 ### 3a. History design
 
@@ -93,8 +110,11 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
 To verify the codebase:
 
 ```bash
-# 1. Run all core JVM unit tests (244 tests)
+# 1. Run all core JVM unit tests (441 tests)
 ./gradlew :core:test
+
+# 1b. ViewModel unit tests (Text Edit and Chat; 12 tests)
+./gradlew :app:testDebugUnitTest
 
 # 2. Build debug and release APKs
 ./gradlew :app:assembleDebug :app:assembleRelease
@@ -104,7 +124,8 @@ To verify the codebase:
 ```
 
 Key verifications:
-- **Core logic**: Retry/rotation virtual timing, request serialization for Gemini/OpenAI/Anthropic, prompt composition, word diff input reconstruction, JSON serialization round-trips, key masking, and chat history.
+- **Core logic**: Retry/rotation virtual timing, request serialization for Gemini/OpenAI/Anthropic, prompt composition, word diff input reconstruction, JSON serialization round-trips, key masking, chat history, streaming (SSE parsing at every chunk boundary, decoders, cancellation, partial text), write-on-change storage, crop sizing and selection maths, Markdown parsing, and error messages.
+- **Snip ViewModel**: `SnipViewModel` holds `Bitmap`s, so it has no JVM unit test (that needs Robolectric or an instrumented test). Its state machine was checked in a sandbox harness only.
 - **Keys at rest**: Run `adb shell run-as com.aipromptbridge cat files/keys.enc` (encrypted ciphertext only, no plaintext keys).
 - **Prompt generator**: `python3 tools/generate_default_prompts.py && git diff --stat` produces zero diff.
 
@@ -129,17 +150,17 @@ Releases are automated via Conventional Commits and Git tags (patterned after `a
 
 ## 5. Future Work / Stretch Enhancements
 
-The following stretch enhancements are parked for future releases:
+Done and therefore removed from this list: interactive selection handles, downscaling large Snip crops, Markdown rendering for Snip, streaming responses.
 
-1. **Interactive Selection Handles** (`feature/snip/RegionSelector.kt`): Add corner and edge touch handles to resize the crop box after the initial drag gesture.
-2. **Downscale Large Snip Crops** (`feature/snip/SnipViewModel.kt`): Automatically downscale high-resolution crops before Base64 encoding to optimize memory and API latency.
-3. **Rich Markdown Rendering** (`feature/snip/SnipSheet.kt`): Render formatted Markdown for Snip action responses instead of plain text.
-4. **Monospace Font File** (`designsystem/Type.kt`): Manrope and Inter are bundled as variable fonts in `res/font/`; the monospace face (pixel sizes, model ids) still uses the system monospace. Bundle a mono family such as JetBrains Mono if you want it to match on every device.
-5. **Streaming Responses (SSE)** (`data/UrlConnectionTransport.kt`): Add Server-Sent Events parsing to `HttpTransport` for token-by-token real-time streaming in Chat mode.
-6. **Provider Parameter Updates**: Support newer OpenAI `max_completion_tokens` parameter and Gemini `thinkingConfig`.
-7. **Biometric Gate** (`data/KeystoreSecretCipher.kt`): Option to enforce biometric authentication (`setUserAuthenticationRequired(true)`) before decrypting stored API keys.
-8. **Resume a chat from History**: History already lists and searches saved chats; opening one shows its first question and latest answer, but there is no way yet to continue the conversation from there.
-9. **Detail screen in Compose**: Replace the XML detail screen with a Composable (section 6).
+1. **Check the unverified parts on a device** (the first thing to do): the Signal Glass redesign (see CHANGELOG "Unreleased"), the lists in [STREAMING.md](STREAMING.md) section 6 and [SNIP_IMAGE_PIPELINE.md](SNIP_IMAGE_PIPELINE.md), plus the Compose screens written without a build (profile picker, guarded sheet, streaming blocks, Markdown, crop handles).
+2. **`SnipViewModel` unit tests**: needs Robolectric or an instrumented test, or an abstraction in front of `Bitmap`.
+3. **Monospace Font File** (`designsystem/Type.kt`): Manrope and Inter are bundled as variable fonts in `res/font/`; the monospace face (pixel sizes, model ids) still uses the system monospace. Bundle a mono family such as JetBrains Mono if you want it to match on every device.
+4. **Provider Parameter Updates**: Support newer OpenAI `max_completion_tokens` parameter and Gemini `thinkingConfig`; send `stream_options` for usage in OpenAI streams where the server accepts it; Gemini `CONTINUATION`.
+5. **Biometric Gate** (`data/KeystoreSecretCipher.kt`): Option to enforce biometric authentication (`setUserAuthenticationRequired(true)`) before decrypting stored API keys.
+6. **Resume a chat from History**: History already lists and searches saved chats; opening one shows its first question and latest answer, but there is no way yet to continue the conversation from there.
+7. **Detail screen in Compose**: Replace the XML detail screen with a Composable (section 6).
+8. **Accessibility pass**: a TalkBack walkthrough; streamed text is not announced as it grows, and the crop handles have no non-touch alternative.
+9. **Smaller known gaps**: a stopped or broken answer is not saved to History (only complete ones are); the Chat "request running" guard is lost when the tab is switched; the bottom-sheet state uses the deprecated `rememberModalBottomSheetState` form; dialogs reset on rotation; Snip has no profile picker; `KeyPool.currentName` and `InMemorySettingsRepository` are unused public `:core` API (kept, removing them is an API change).
 
 ---
 

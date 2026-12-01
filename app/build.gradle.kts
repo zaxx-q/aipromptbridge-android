@@ -118,4 +118,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    // ViewModel tests (src/test): Dispatchers.setMain for viewModelScope. Already in the catalog and used by :core's tests.
+    testImplementation(libs.kotlinx.coroutines.test)
 }

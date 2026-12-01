@@ -50,6 +50,7 @@ class EncryptedFileKeyRepository(
     @Synchronized
     override fun saveKeys(poolName: String, keys: List<KeyEntry>) {
         val all = readAll()
+        if (all[poolName].orEmpty() == keys) return // same keys already stored: skip the re-encrypt and the write
         all[poolName] = keys
         val file0 = KeysFile(all.mapValues { (_, list) -> list.map { StoredKey(it.name, it.value) } })
         val json = CoreJson.json.encodeToString(KeysFile.serializer(), file0)

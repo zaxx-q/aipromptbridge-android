@@ -3,7 +3,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-blue.svg)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Platform-Android%2011%2B%20(API%2030%2B)-green.svg)](https://android.com)
 [![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20%2F%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
-[![Tests](https://img.shields.io/badge/Tests-244%20passed-success.svg)](https://github.com)
+[![Tests](https://img.shields.io/badge/%3Acore%20tests-441-success.svg)](docs/DEVELOPMENT.md#4-verification-checklist)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
 An Android port of the desktop app [AIPromptBridge](https://github.com/zaxx-q/AIPromptBridge). It brings AI text editing and screen snipping into any mobile app using Android's native text selection menu (`ACTION_PROCESS_TEXT`) and a Quick Settings tile.
@@ -26,6 +26,11 @@ Changes appear as an inline word diff, with inserted text highlighted and remove
 
 You can also tap the Tune button to toggle prompt modifiers (like Shorter, More Formal, or Indonesian translation) or type custom instructions in the prompt field.
 
+- **Answers appear as they are written** (streaming). Press **Stop** to keep what has arrived: it is shown as an *incomplete* answer that you can copy or retry. The word diff is computed when the answer is complete. Streaming can be turned off in Settings or per connection profile.
+- **Pick a connection profile** for this sheet only with the profile chip next to the active profile name; Settings are not changed.
+- **Closing the sheet by accident is hard**: while a request runs, or when you have typed something you did not send, a swipe, a tap outside or Back asks first. The close button always closes.
+- Errors say what to do (wrong key, rate limit or used-up quota, no connection, timeout...) with the provider's own message below.
+
 ---
 
 ### Interactive chat mode
@@ -36,7 +41,7 @@ If you want to iterate or ask questions about the text you highlighted, switch f
   <img src="docs/images/feature_chat.png" width="460" alt="Chat mode" />
 </p>
 
-The original text stays visible in a collapsible pill at the top and is attached to the conversation context automatically. You can ask for variations, request specific tone adjustments, and copy or replace text directly from individual assistant messages.
+The original text stays visible in a collapsible pill at the top and is attached to the conversation context automatically. You can ask for variations, request specific tone adjustments, and copy or replace text directly from individual assistant messages. Answers stream in; if one is stopped or breaks off, the text that arrived stays in the conversation and **Retry** asks again.
 
 ---
 
@@ -51,12 +56,12 @@ Capture part of your screen and analyze it with multimodal models using a Quick 
 </p>
 
 1. Tap the **Snip & Ask** tile in your notification shade from any screen.
-2. The foreground capture service grabs the display without capturing the notification shade or consent prompt.
-3. Drag a box over what you want to inspect (live pixel dimensions update as you drag) or tap **Full screen**.
-4. In the action sheet, pick an action like Quick Extract (OCR), Smart Extract, or To Markdown, or type a custom question about the image.
-5. Choose where to send the answer: show it in a chat sheet, copy it to the clipboard, or share it to another app.
+2. A foreground capture service waits a moment for the notification shade and the consent prompt to go away, then grabs the screen.
+3. Drag a box over what you want to inspect (live pixel dimensions update as you drag), then adjust it: drag a corner or edge to resize, the inside to move. Or tap **Full screen**.
+4. In the action sheet, pick an action like Quick Extract (OCR), Smart Extract, or To Markdown, or type a custom question about the image. The preview says what is actually sent (large crops are scaled down first, see [docs/SNIP_IMAGE_PIPELINE.md](docs/SNIP_IMAGE_PIPELINE.md)).
+5. The answer streams in and is shown with its Markdown (headings, lists, bold, code). Copy and Share hand over the original text; you can also continue in chat.
 
-If you continue in chat, the cropped screenshot remains attached to the conversation so you can ask follow-up questions about the image.
+If you continue in chat, the cropped screenshot remains attached to the conversation so you can ask follow-up questions about the image. The full-screen screenshot itself is released when the Snip flow ends.
 
 ---
 
@@ -96,8 +101,9 @@ The list is a Compose screen; the detail screen is one deliberate XML + View Bin
 </p>
 
 - **Supported providers**: Google Gemini, OpenAI, Anthropic Claude, OpenRouter, xAI (Grok), Mistral, Cohere, and custom OpenAI-compatible endpoints.
-- **Key rotation**: Add multiple API keys for any provider. If a key hits a 429, 401, or 403 error, the app rotates to the next key automatically.
-- **Encrypted storage**: Keys are encrypted at rest using Android Keystore AES-GCM authenticated encryption. They are excluded from cloud backups (`allowBackup="false"`) and never printed to logcat.
+- **Key rotation**: Add multiple API keys for any provider. If a key hits a 429, 401, or 403 error, the app rotates to the next key automatically (for a streamed answer, only before the first text appears).
+- **Streaming**: **Stream responses** in Settings (default on) and a *Stream responses* switch in each connection profile's Advanced section. A request streams only when both are on. See [docs/STREAMING.md](docs/STREAMING.md).
+- **Encrypted storage**: Keys are encrypted at rest using Android Keystore AES-GCM authenticated encryption. They are excluded from cloud backups (`allowBackup="false"`) and the app does not log them.
 - **Look and feel ("Signal Glass")**: a dark, luminous theme (glass panels over a slow aurora backdrop, a violet-to-blue brand gradient, and six colour hues that each mean something: violet = text edit, cyan = snip, mint = chat, amber = keys and history, rose = destructive, blue = system) with a lighter "daylight" variant. System, light, and dark modes are supported; animations stop when the system animation setting is off. Manrope and Inter are bundled (SIL OFL licences in `docs/fonts/`).
 - **History controls**: A **Save history** switch, **Open history**, and **Clear history** (with confirmation).
 
@@ -107,7 +113,7 @@ The list is a Compose screen; the detail screen is one deliberate XML + View Bin
 
 The project is split into two modules:
 
-- **`:core`** (Pure Kotlin / JVM): Providers, retry and rotation loops, key pools, profile resolution, prompt composition, LCS word diffing, crop math, and storage. It also holds the pure History logic (item hierarchy, search, filters, day grouping, retention caps). It has no Android dependencies and runs 244 unit tests on the desktop JVM.
+- **`:core`** (Pure Kotlin / JVM): Providers, retry and rotation loops, key pools, profile resolution, prompt composition, LCS word diffing, crop math, and storage. It also holds the pure History logic (item hierarchy, search, filters, day grouping, retention caps). It has no Android dependencies and runs 441 unit tests on the desktop JVM. Streaming (SSE parsing, provider decoders), Markdown parsing, crop maths and error messages live here too.
 - **`:app`** (Android / Jetpack Compose): Compose UI, system integrations (`ACTION_PROCESS_TEXT`, Quick Settings tile, `MediaProjection` foreground service), navigation, and Keystore encryption.
 
 ```
@@ -128,7 +134,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for architectural notes, request 
 ## Getting started
 
 ### Requirements
-- Android Studio Quail (2026.1+) or newer
+- An Android Studio version that supports the Android Gradle Plugin in `gradle/libs.versions.toml` (AGP 9.4.1)
 - JDK 17 or higher
 - Android SDK Platform 37 (`compileSdk = 37`, `minSdk = 30`, `targetSdk = 36`)
 - Android device or emulator running Android 11+ (API 30+)
@@ -138,6 +144,9 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for architectural notes, request 
 ```bash
 # Run JVM unit tests
 ./gradlew :core:test
+
+# Run the ViewModel unit tests (Text Edit and Chat)
+./gradlew :app:testDebugUnitTest
 
 # Build the debug APK
 ./gradlew :app:assembleDebug
@@ -164,6 +173,8 @@ Release builds automatically sign the output APK using credentials from `keystor
 ## Technical documentation
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): Design decisions, request pipelines, verification checklists, and stretch tasks.
+- [docs/STREAMING.md](docs/STREAMING.md): How streaming works, what each provider sends, and what still has to be checked on a device.
+- [docs/SNIP_IMAGE_PIPELINE.md](docs/SNIP_IMAGE_PIPELINE.md): How Snip crops are scaled and encoded, with measurements.
 - [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md): Design system tokens, color palettes, and contrast checks.
 - [docs/ORIGINAL_NOTES.md](docs/ORIGINAL_NOTES.md): Background notes from the original Python desktop application.
 - [docs/PEMETAAN_MATERI.md](docs/PEMETAAN_MATERI.md): Pemetaan materi kuliah/study club ke file dan kelas di kode (dalam Bahasa Indonesia).

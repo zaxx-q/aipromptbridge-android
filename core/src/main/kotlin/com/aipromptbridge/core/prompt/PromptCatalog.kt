@@ -18,6 +18,9 @@ class InMemoryPromptsRepository(private var stored: PromptsConfig? = null) : Pro
 /**
  * Single access point for prompt configuration: defaults merged with user edits, cached in memory.
  * Methods may touch the disk (first load / save) so call them off the main thread (the engine does).
+ *
+ * Disk writes happen only when the stored content really changes: on the first run, when an app update ships different
+ * defaults, and when the user edits something. A normal cold start reads the file and writes nothing.
  */
 class PromptCatalog(
     private val repository: PromptsRepository,
@@ -25,12 +28,26 @@ class PromptCatalog(
 ) {
     private var cached: PromptsConfig? = null
 
+    /** What the file is known to contain right now (null = unknown, or nothing stored). Decides whether a save is needed. */
+    private var onDisk: PromptsConfig? = null
+
     @Synchronized
     fun config(): PromptsConfig {
         cached?.let { return it }
-        val merged = PromptMerge.mergeAll(repository.load(), defaults)
+        val stored = repository.load()
+        val merged = PromptMerge.mergeAll(stored, defaults)
         cached = merged
-        repository.save(merged)
+        onDisk = stored
+        if (merged != stored) {
+            // First run (nothing stored) or an update changed the defaults. If the disk refuses, keep working from memory:
+            // the defaults are rebuilt from code on every start, and the next real edit saves again.
+            try {
+                repository.save(merged)
+                onDisk = merged
+            } catch (e: java.io.IOException) {
+                // intentionally ignored, see above
+            }
+        }
         return merged
     }
 
@@ -40,8 +57,12 @@ class PromptCatalog(
 
     @Synchronized
     fun update(config: PromptsConfig) {
+        if (config != onDisk) {
+            // Save first: if it throws, the in-memory copy must not claim a state the disk does not have.
+            repository.save(config)
+            onDisk = config
+        } // else: nothing changed (e.g. "Save" pressed without edits), so no write
         cached = config
-        repository.save(config)
     }
 
     /** Convenience for the prompt editor: transform one tool's config and persist. */

@@ -94,6 +94,8 @@ object AipbIcons {
     val Wand: ImageVector get() = Icons.Outlined.AutoFixHigh
     val History: ImageVector get() = Icons.Outlined.History
     val Chat: ImageVector get() = Icons.Outlined.Chat
+    /** Text that appears as it is written (the "Stream responses" setting). */
+    val Streaming: ImageVector get() = Icons.Outlined.EditNote
 
     /** Favourite flag: outline when off, solid when on (the shape changes too, so colour is not the only signal). */
     val Star: ImageVector get() = Icons.Outlined.Star

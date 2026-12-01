@@ -3,6 +3,7 @@ package com.aipromptbridge.feature.textedit
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,8 +38,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,7 +71,8 @@ import com.aipromptbridge.designsystem.GlassIconButton
 import com.aipromptbridge.designsystem.InstructionField
 import com.aipromptbridge.designsystem.Panel
 import com.aipromptbridge.designsystem.PrimaryButton
-import com.aipromptbridge.designsystem.ProfileChip
+import com.aipromptbridge.designsystem.ProfilePickerChip
+import com.aipromptbridge.designsystem.ReportToDismissGuard
 import com.aipromptbridge.designsystem.SecondaryButton
 import com.aipromptbridge.designsystem.SegmentedToggle
 import com.aipromptbridge.designsystem.SkeletonLines
@@ -77,6 +81,9 @@ import com.aipromptbridge.designsystem.ToggleIconButton
 import com.aipromptbridge.designsystem.ToggleOption
 import com.aipromptbridge.designsystem.glassSurface
 import com.aipromptbridge.feature.common.ErrorPanel
+import com.aipromptbridge.feature.common.MarkdownText
+import com.aipromptbridge.feature.common.PartialAnswerBlock
+import com.aipromptbridge.feature.common.StreamingBlock
 
 /**
  * The TextEdit bottom sheet (Stitch screens: idle / loading / result / chat).
@@ -85,7 +92,8 @@ import com.aipromptbridge.feature.common.ErrorPanel
 @Composable
 fun TextEditSheet(
     viewModel: TextEditViewModel,
-    chatViewModel: ChatViewModel? = null,
+    /** Creates the chat's ViewModel. Called only once the Chat tab is opened, so a sheet that is never used for chat costs nothing. */
+    chatViewModel: (() -> ChatViewModel)? = null,
     onDismiss: () -> Unit,
     onReplace: (String) -> Unit,
     onCopy: (String) -> Unit,
@@ -94,11 +102,17 @@ fun TextEditSheet(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val bar by viewModel.bar.collectAsStateWithLifecycle()
-    val profileLabel by viewModel.profileLabel.collectAsStateWithLifecycle()
+    val picker by viewModel.profilePicker.collectAsStateWithLifecycle()
     var modeIndex by rememberSaveable { mutableIntStateOf(0) } // 0 = Edit, 1 = Chat
     var instruction by rememberSaveable { mutableStateOf("") }
+    // The field keeps its text after sending, so only a change since the last send counts as unsent.
+    var sentInstruction by rememberSaveable { mutableStateOf("") }
+    val chat = if (modeIndex == 1 && chatViewModel != null) remember { chatViewModel() } else null
+    val chatBusy = chat?.assistantState?.collectAsStateWithLifecycle()?.value?.isBusy == true
 
     AipbBottomSheet(onDismiss = onDismiss) {
+        // A running request or an unsent instruction makes swipe / scrim / back ask before closing (see AipbBottomSheet).
+        ReportToDismissGuard("edit", requestInFlight = state.isRunning, draft = instruction.takeUnless { it == sentInstruction }.orEmpty())
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -113,14 +127,22 @@ fun TextEditSheet(
                     selectedIndex = modeIndex,
                     onSelect = { modeIndex = it },
                 )
-                ProfileChip(profileLabel, modifier = Modifier.weight(1f))
+                // Tap to use another profile for this popup only (the original app's profile override dropdown).
+                ProfilePickerChip(
+                    state = picker,
+                    onSelect = viewModel::selectProfile,
+                    modifier = Modifier.weight(1f),
+                    enabled = !state.isRunning && !chatBusy,
+                )
                 GlassIconButton(Icons.Outlined.Close, contentDescription = "Close", onClick = onDismiss)
             }
 
             if (modeIndex == 1) {
-                if (chatViewModel != null) {
+                if (chat != null) {
+                    // The chat is a second view-model: hand it the choice, now and whenever it changes.
+                    LaunchedEffect(chat, picker.selected) { chat.setProfileOverride(picker.selected) }
                     ChatMode(
-                        viewModel = chatViewModel,
+                        viewModel = chat,
                         onReplace = onReplace,
                         onCopy = onCopy,
                         onOpenSetup = onOpenSetup,
@@ -142,6 +164,7 @@ fun TextEditSheet(
                         bar = bar,
                         instruction = instruction,
                         onInstructionChange = { instruction = it },
+                        onInstructionSent = { sentInstruction = instruction },
                         onReplace = onReplace,
                         onCopy = onCopy,
                         onOpenSetup = onOpenSetup,
@@ -160,15 +183,18 @@ private fun EditMode(
     bar: List<PromptAction>,
     instruction: String,
     onInstructionChange: (String) -> Unit,
+    onInstructionSent: () -> Unit,
     onReplace: (String) -> Unit,
     onCopy: (String) -> Unit,
     onOpenSetup: () -> Unit,
     onEditActions: () -> Unit,
 ) {
-    val busy = state is EditUiState.Loading
+    val busy = state.isRunning
     val activeActionId = when (state) {
         is EditUiState.Loading -> state.actionId
+        is EditUiState.Streaming -> state.actionId
         is EditUiState.Result -> state.actionId
+        is EditUiState.Incomplete -> state.actionId
         else -> null
     }
     val modifiers by viewModel.modifiers.collectAsStateWithLifecycle()
@@ -197,6 +223,13 @@ private fun EditMode(
     when (state) {
         is EditUiState.Idle -> Unit
         is EditUiState.Loading -> LoadingBlock(onStop = viewModel::stop)
+        is EditUiState.Streaming -> StreamingBlock(state.text, onStop = viewModel::stop)
+        is EditUiState.Incomplete -> PartialAnswerBlock(
+            text = state.text,
+            failure = state.failure,
+            onCopy = { onCopy(state.text) },
+            onRetry = viewModel::retry,
+        )
         is EditUiState.Result -> ResultBlock(
             result = state,
             canReplace = state.diff != null && !viewModel.isReadOnly,
@@ -206,6 +239,7 @@ private fun EditMode(
         )
         is EditUiState.Error -> ErrorPanel(
             message = state.message,
+            detail = state.detail,
             missingApiKey = state.missingApiKey,
             onRetry = viewModel::retry,
             onOpenSettings = onOpenSetup,
@@ -216,7 +250,10 @@ private fun EditMode(
         value = instruction,
         onValueChange = onInstructionChange,
         placeholder = "Or tell it what to change…",
-        onSend = { viewModel.runCustom(instruction) },
+        onSend = {
+            viewModel.runCustom(instruction)
+            onInstructionSent()
+        },
         enabled = !busy,
     )
 }
@@ -230,16 +267,52 @@ fun ChatMode(
     onEditActions: () -> Unit,
     /** What sits above the messages. Text Edit shows the selected text; Snip shows the captured image. */
     header: @Composable () -> Unit = { CollapsibleSelectionPill(viewModel.selectedText) },
+    /**
+     * Show answers with their Markdown. On for Snip (answers are only read); off for Text Edit, where "Replace" pastes the
+     * text into another app and what is shown must be what is inserted.
+     */
+    renderMarkdown: Boolean = false,
 ) {
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val assistantState by viewModel.assistantState.collectAsStateWithLifecycle()
     val bar by viewModel.bar.collectAsStateWithLifecycle()
     var composerText by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
+    // Shared by Text Edit and Snip: a running answer or an unsent message makes the sheet ask before closing.
+    ReportToDismissGuard("chat", requestInFlight = assistantState.isBusy, draft = composerText)
 
-    LaunchedEffect(messages.size, assistantState) {
-        if (messages.isNotEmpty()) {
+    var followStream by remember { mutableStateOf(true) }
+
+    // Keyed on the KIND of state, not the state: the streaming text changes about 20 times a second and an animated scroll
+    // restarted that often would stutter.
+    LaunchedEffect(messages.size, assistantState::class) {
+        if (assistantState is ChatAssistantState.Streaming) {
+            followStream = true
+            listState.scrollToItem(messages.size) // the live answer is the item after the last message
+        } else if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.size - 1)
+        }
+    }
+    // Stop following if the user drags away from the end; resume once they scroll back to the bottom.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }
+            .collect { (scrolling, canScrollForward) ->
+                if (scrolling && canScrollForward) followStream = false
+                else if (!canScrollForward) followStream = true
+            }
+    }
+    // Follow the growing live answer AFTER layout has measured its new height so scrollBy sees the actual overflow.
+    LaunchedEffect(listState, assistantState is ChatAssistantState.Streaming) {
+        if (assistantState !is ChatAssistantState.Streaming) return@LaunchedEffect
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull() ?: return@snapshotFlow 0
+            if (last.index != info.totalItemsCount - 1) return@snapshotFlow 0
+            (last.offset + last.size - info.viewportEndOffset).coerceAtLeast(0)
+        }.collect { overflow ->
+            if (overflow > 0 && followStream && !listState.isScrollInProgress) {
+                listState.scrollBy(overflow.toFloat())
+            }
         }
     }
 
@@ -264,6 +337,7 @@ fun ChatMode(
                 } else {
                     AssistantMessageBlock(
                         text = msg.text,
+                        renderMarkdown = renderMarkdown,
                         canReplace = !viewModel.isReadOnly,
                         onReplace = { onReplace(msg.text) },
                         onCopy = { onCopy(msg.text) },
@@ -281,11 +355,21 @@ fun ChatMode(
                 }
             }
 
+            (assistantState as? ChatAssistantState.Streaming)?.let { live ->
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(live.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        TextAction("Stop", onClick = viewModel::stop)
+                    }
+                }
+            }
+
             if (assistantState is ChatAssistantState.Error) {
                 val error = assistantState as ChatAssistantState.Error
                 item {
                     ErrorPanel(
                         message = error.message,
+                        detail = error.detail,
                         missingApiKey = error.missingApiKey,
                         onRetry = viewModel::retry,
                         onOpenSettings = onOpenSetup,
@@ -313,10 +397,13 @@ fun ChatMode(
                 viewModel.send(composerText)
                 composerText = ""
             },
-            enabled = assistantState !is ChatAssistantState.Generating,
+            enabled = !assistantState.isBusy,
         )
     }
 }
+
+/** Whether a request is running for this sheet (so closing it would cancel the request). */
+private val EditUiState.isRunning: Boolean get() = this is EditUiState.Loading || this is EditUiState.Streaming
 
 @Composable
 fun CollapsibleSelectionPill(selectedText: String) {
@@ -418,6 +505,7 @@ fun AssistantMessageBlock(
     onReplace: () -> Unit,
     onCopy: () -> Unit,
     onRetry: () -> Unit,
+    renderMarkdown: Boolean = false,
 ) {
     val x = Aipb.extra
     Column(
@@ -437,11 +525,15 @@ fun AssistantMessageBlock(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SelectionContainer {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            if (renderMarkdown) {
+                MarkdownText(text)
+            } else {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
 
         // Actions row (Copy / Replace / Retry)
