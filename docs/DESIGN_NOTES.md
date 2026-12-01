@@ -51,3 +51,7 @@ Glass panels 16 dp, fields 14 dp, chips 12 dp, capsule buttons, 28 dp top corner
 Material icons (no emoji — the original desktop app used emoji icons; they are mapped to icon ids by `tools/generate_default_prompts.py`),
 no cards inside cards. Gradient, glow and blur are allowed only through the helpers in `Effects.kt` / `Circuit.kt`, and every hue keeps one meaning (table in `AGENTS.md`).
 Motion respects the system animation setting (`rememberAmbientMotion()`).
+
+## Mockup and README images
+`docs/mockup/mock.html` is a hand-built HTML mockup of these screens; its CSS variables mirror `Color.kt`, `Shape.kt` and `Type.kt`. `docs/mockup/render.js` + `pack.py` turn it into the images in `docs/images/` used by the README. It is a picture of the intended design, not a capture of the app, so keep it in step with the tokens and replace the images with device screenshots when you have them.
+Data-driven items (actions, modifiers, profiles, keys) get a stable hue from `AipbAccent.forKey`, which skips rose so that rose stays reserved for destructive / error states.

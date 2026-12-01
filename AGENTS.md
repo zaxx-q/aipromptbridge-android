@@ -166,7 +166,3 @@ Push to `main` (or tag `v*` / manual dispatch) → `tools/next_version.sh` compu
 | Key pool | Multiple API keys per provider with automatic rotation on 429/401/403 |
 | Snip | Screen capture → region crop → AI analysis flow |
 | Tool | `ToolId.TEXT_EDIT` or `ToolId.SNIP` — determines which UI flow and prompt context |
-
-## Open Items
-
-Device check of everything written without a build (the Signal Glass redesign, see CHANGELOG "Unreleased"; `docs/STREAMING.md` §6 and `docs/SNIP_IMAGE_PIPELINE.md`), a bundled monospace font, TalkBack walkthrough, `SnipViewModel` tests, provider parameter updates, resume a chat from History.

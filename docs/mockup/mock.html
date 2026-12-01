@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--
+  HTML mockup of the "Signal Glass" redesign. It is NOT the app: the colours, radii and spacing mirror
+  app/src/main/kotlin/com/aipromptbridge/designsystem/*.kt by hand, and the screens approximate the Compose / XML
+  screens. It exists to render the README screenshots (see docs/mockup/README.md). Text samples are illustrative.
+-->
+<meta charset="utf-8">
+<title>AIPromptBridge — design mock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:"Manrope";src:url("../../app/src/main/res/font/manrope_variable.ttf");font-weight:400 800}
+@font-face{font-family:"Inter";src:url("../../app/src/main/res/font/inter_variable.ttf");font-weight:400 700}
+
+/* ---------- tokens (mirror designsystem/Color.kt) ---------- */
+.dark{
+  --canvas:#05060F; --sheet:#090A16; --on:#E7EEFB; --body:#9DA7BA; --muted:#81899B;
+  --glass:rgba(186,214,247,.045); --glass-top:rgba(168,216,245,.07); --glass-strong:rgba(186,214,247,.075);
+  --edge:rgba(186,207,247,.10); --rim:rgba(216,236,248,.22); --hair:rgba(186,207,247,.12);
+  --h1:#D8ECF8; --h2:#98C0EF; --hglow:rgba(174,207,242,.24);
+  --brand-a:#6B3DF5; --brand-b:#4263F0; --brand-glow:rgba(107,61,245,.55); --on-brand:#fff;
+  --violet:#A99BFF; --cyan:#56D9F2; --mint:#5BE3AE; --amber:#FFC766; --rose:#FF8DA5; --blue:#86AFFF;
+  --primary:#AFA9FF; --outline:#7B84A0;
+  --ins-bg:rgba(91,227,174,.22); --ins:#D6FFEE; --del:#FF9DB1;
+  --aur-a:rgba(107,61,245,.30); --aur-b:rgba(31,183,232,.17); --aur-c:rgba(255,92,154,.10);
+  --scrim:rgba(0,0,0,.62); --pillfill:rgba(186,214,247,.06);
+  --lattice:rgba(186,207,247,.07);
+}
+.light{
+  --canvas:#F2F4FF; --sheet:#FBFBFF; --on:#0E1330; --body:#475070; --muted:#5B6585;
+  --glass:rgba(255,255,255,.62); --glass-top:rgba(255,255,255,.9); --glass-strong:rgba(255,255,255,.8);
+  --edge:rgba(60,74,154,.12); --rim:rgba(255,255,255,1); --hair:rgba(60,74,154,.14);
+  --h1:#1B2570; --h2:#5A3FE6; --hglow:rgba(90,63,230,.10);
+  --brand-a:#6B3DF5; --brand-b:#4263F0; --brand-glow:rgba(107,61,245,.38); --on-brand:#fff;
+  --violet:#5A3FE6; --cyan:#087493; --mint:#0E7A55; --amber:#8A5A00; --rose:#C2214B; --blue:#2457D6;
+  --primary:#5A3FE6; --outline:#7A84A6;
+  --ins-bg:#B7F0D3; --ins:#07382A; --del:#B3123F;
+  --aur-a:rgba(143,123,255,.30); --aur-b:rgba(94,211,243,.26); --aur-c:rgba(255,166,201,.24);
+  --scrim:rgba(14,19,48,.38); --pillfill:rgba(60,74,154,.06);
+  --lattice:rgba(60,74,154,.09);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#161824;font-family:Inter,system-ui,sans-serif;padding:36px;color:#fff}
+.board{display:grid;grid-template-columns:repeat(3,412px);gap:36px 40px;justify-content:center}
+.cap{font:500 13px/1.3 Inter;color:#98a2c0;margin:0 0 10px 6px;letter-spacing:.01em}
+.cap b{color:#d7defa;font-weight:600}
+
+.phone{width:412px;height:860px;border-radius:34px;overflow:hidden;position:relative;background:var(--canvas);color:var(--on);
+  box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 60px -20px rgba(0,0,0,.6)}
+.aurora{position:absolute;inset:0;background:
+  radial-gradient(70% 34% at 14% 2%,var(--aur-a),transparent 72%),
+  radial-gradient(55% 28% at 96% 24%,var(--aur-b),transparent 72%),
+  radial-gradient(70% 30% at 4% 96%,var(--aur-c),transparent 72%)}
+/* construction lattice */
+.lat{position:absolute;inset:0;pointer-events:none}
+.lat i{position:absolute;background:var(--lattice)}
+.lat .v{top:0;bottom:0;width:1px;background:linear-gradient(180deg,transparent,var(--lattice) 14%,var(--lattice) 80%,transparent)}
+.lat .h{left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--lattice) 18%,var(--lattice) 82%,transparent)}
+.lat .d{width:3px;height:3px;border-radius:50%;background:var(--h2);opacity:.5;transform:translate(-1px,-1px)}
+
+.status{position:absolute;top:0;left:0;right:0;height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:500 13px Inter;z-index:5}
+.status .r{display:flex;gap:6px;align-items:center}
+.status .r s{display:block;width:16px;height:9px;border-radius:2px;background:currentColor;opacity:.85}
+.status .r u{display:block;width:12px;height:9px;border-radius:2px 2px 6px 6px;background:currentColor;opacity:.7}
+.screen{position:absolute;inset:0;padding-top:34px;display:flex;flex-direction:column}
+
+/* ---------- type ---------- */
+.ttl{font:600 20px/28px Manrope;background:linear-gradient(180deg,var(--h1),var(--h2));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 14px var(--hglow))}
+.mono{font:400 13px/18px ui-monospace,"JetBrains Mono",Menlo,monospace}
+.ico{width:24px;height:24px;fill:currentColor;flex:none}
+.ico.s{width:18px;height:18px}.ico.m{width:20px;height:20px}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;height:60px;position:relative;z-index:2}
+.back{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glass-strong);box-shadow:inset 0 1px 1px var(--rim),inset 0 0 0 1px var(--edge);color:var(--on)}
+.top .ttl{flex:1}
+.circle{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glass-strong);box-shadow:inset 0 1px 1px var(--rim),inset 0 0 0 1px var(--edge)}
+
+/* ---------- glass ---------- */
+.glass{background:linear-gradient(180deg,var(--glass-top),var(--glass) 48%);border-radius:16px;box-shadow:inset 0 1px 1px var(--rim),inset 0 0 0 1px var(--edge)}
+.tile{margin:0 16px 8px;padding:12px 14px;display:flex;align-items:center;gap:14px;min-height:64px}
+.tile .t{flex:1;min-width:0}
+.tile .t b{display:block;font:500 16px/22px Inter}
+.tile .t > span{display:block;font:400 13.5px/19px Inter;color:var(--body);margin-top:1px}
+.chipico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;position:relative;
+  background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 1px 1px color-mix(in srgb,var(--c) 40%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent),0 0 18px -4px color-mix(in srgb,var(--c) 50%,transparent);color:var(--c)}
+.chev{color:var(--body)}
+.sec{display:flex;align-items:center;gap:10px;padding:16px 20px 9px;font:500 14px/20px Inter;color:var(--body)}
+.sec:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--c,var(--primary));box-shadow:0 0 8px var(--c,var(--primary))}
+.sec:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--hair),transparent)}
+.sec span{order:1}.sec:after{order:2}
+.sec em{order:3;font-style:normal;color:var(--muted)}
+.status-pill{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:999px;background:var(--glass-strong);box-shadow:inset 0 1px 1px var(--rim),inset 0 0 0 1px var(--edge);font:400 13.5px Inter;color:var(--on)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.sw{width:52px;height:32px;border-radius:99px;position:relative;flex:none;background:rgba(125,135,170,.18);box-shadow:inset 0 0 0 2px var(--outline)}
+.sw:after{content:"";position:absolute;left:8px;top:8px;width:16px;height:16px;border-radius:50%;background:var(--outline)}
+.sw.on{background:linear-gradient(100deg,var(--brand-a),var(--brand-b));box-shadow:0 0 18px -2px var(--brand-glow),inset 0 1px 0 rgba(255,255,255,.3)}
+.sw.on:after{left:24px;top:4px;width:24px;height:24px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+
+/* ---------- capsules ---------- */
+.cap-btn{height:44px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:500 14px Inter;color:var(--on);
+  background:var(--pillfill);box-shadow:inset 0 1px 1px var(--rim),inset 0 0 0 1px var(--edge);white-space:nowrap}
+.cap-btn .ico{color:var(--c,var(--body))}
+.cap-btn.sel{background:linear-gradient(100deg,var(--brand-a),var(--brand-b));color:var(--on-brand);box-shadow:0 8px 22px -6px var(--brand-glow),inset 0 1px 0 rgba(255,255,255,.3)}
+.cap-btn.sel .ico{color:#fff}
+.primary{height:52px;width:100%;position:relative;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;font:500 15px Inter;color:var(--on-brand);
+  background:linear-gradient(100deg,var(--brand-a),var(--brand-b));box-shadow:0 10px 28px -6px var(--brand-glow),inset 0 1px 0 rgba(255,255,255,.32)}
+.primary:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:conic-gradient(from 210deg,transparent 0 55%,#C2CCFF 76%,transparent 92%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.9}
+.row2{display:flex;gap:10px}.row2>*{flex:1}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--pillfill);box-shadow:inset 0 0 0 1px var(--edge)}
+.seg span{height:38px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font:500 14px Inter;color:var(--body)}
+.seg span.on{background:linear-gradient(100deg,var(--brand-a),var(--brand-b));color:#fff;box-shadow:0 6px 16px -4px var(--brand-glow),inset 0 1px 0 rgba(255,255,255,.3)}
+.field{height:52px;border-radius:999px;display:flex;align-items:center;padding:0 6px 0 20px;gap:8px;background:rgba(186,214,247,.035);box-shadow:inset 0 0 0 1px var(--outline)}
+.light .field{background:rgba(255,255,255,.7)}
+.field span{flex:1;color:var(--muted);font:400 15px Inter}
+.send{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand-a),var(--brand-b));color:#fff;box-shadow:0 6px 16px -4px var(--brand-glow),inset 0 1px 0 rgba(255,255,255,.3)}
+
+/* ---------- sheet ---------- */
+.under{position:absolute;inset:0;background:linear-gradient(180deg,#e9edf7,#d7dcec)}
+.under .l{height:9px;border-radius:5px;background:#b6bdd1;margin:0 28px 14px}
+.under .hl{background:linear-gradient(90deg,#9ab3ff,#9ab3ff);opacity:.9}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:absolute;left:0;right:0;bottom:0;border-radius:28px 28px 0 0;padding:10px 20px 22px;display:flex;flex-direction:column;gap:14px;
+  background:radial-gradient(90% 38% at 50% 0%,var(--aur-a),transparent 70%),radial-gradient(60% 30% at 100% 10%,var(--aur-b),transparent 70%),var(--sheet);
+  box-shadow:inset 0 1px 1px var(--rim),0 -20px 60px -20px rgba(107,61,245,.35)}
+.light .sheet{background:radial-gradient(90% 38% at 50% 0%,var(--aur-a),transparent 70%),radial-gradient(60% 30% at 100% 10%,var(--aur-b),transparent 70%),#FBFBFF}
+.sheet:before{content:"";position:absolute;top:0;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,rgba(194,204,255,.9),transparent)}
+.handle{width:38px;height:4px;border-radius:9px;background:var(--body);opacity:.45;margin:0 auto 4px}
+.hdr{display:flex;align-items:center;gap:8px}
+.pchip{flex:1;min-width:0;height:40px;border-radius:999px;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--pillfill);box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden}
+.pchip .mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:var(--on)}
+.chips{display:flex;gap:8px;overflow:hidden;flex:1;min-width:0;padding:14px;margin:-14px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.panel{padding:14px 16px;display:flex;flex-direction:column;gap:10px;position:relative}
+.panel:after{content:"";position:absolute;top:0;left:18px;right:18px;height:1px;background:linear-gradient(90deg,transparent,var(--c,var(--mint)),transparent);opacity:.8}
+.diff{font:400 16px/24px Inter}
+.diff ins{text-decoration:none;background:var(--ins-bg);color:var(--ins);border-radius:3px;padding:0 1px}
+.diff del{color:var(--del);text-decoration:line-through}
+.meta{display:flex;align-items:center;gap:8px;font:400 13.5px Inter;color:var(--body)}
+.meta .ico{color:var(--mint)}
+
+/* ---------- snip ---------- */
+.shot{position:absolute;inset:0;background:linear-gradient(160deg,#f5f1e8,#e6dfd0);}
+.shot .bar{height:56px;background:#fff;margin-top:34px;box-shadow:0 1px 0 #ddd}
+.shot .card{margin:14px 16px;border-radius:14px;background:#fff;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.shot .ln{height:9px;border-radius:5px;background:#cfd3de;margin-bottom:9px}
+.selbox{position:absolute;left:46px;top:228px;width:318px;height:210px;box-shadow:0 0 0 1px #A99BFF,0 0 0 2000px rgba(5,6,15,.64)}
+.selbox .c{position:absolute;width:26px;height:26px;border:4px solid var(--cyan);filter:drop-shadow(0 0 6px var(--cyan))}
+.selbox .c.tl{left:-2px;top:-2px;border-right:0;border-bottom:0;border-radius:4px 0 0 0}.selbox .c.tr{right:-2px;top:-2px;border-left:0;border-bottom:0;border-radius:0 4px 0 0}
+.selbox .c.bl{left:-2px;bottom:-2px;border-right:0;border-top:0;border-radius:0 0 0 4px}.selbox .c.br{right:-2px;bottom:-2px;border-left:0;border-top:0;border-radius:0 0 4px 0}
+.readout{position:absolute;right:46px;top:448px;height:30px;padding:0 12px;border-radius:999px;background:rgba(9,10,22,.86);box-shadow:inset 0 1px 1px rgba(216,236,248,.25),inset 0 0 0 1px rgba(186,207,247,.16);color:#D1E4FA;display:flex;align-items:center}
+.hint{position:absolute;top:84px;left:50%;transform:translateX(-50%);height:42px;padding:0 18px;border-radius:999px;display:flex;align-items:center;gap:8px;background:rgba(9,10,22,.88);box-shadow:inset 0 1px 1px rgba(216,236,248,.25),inset 0 0 0 1px rgba(186,207,247,.16);color:#E7EEFB;font:500 14px Inter;white-space:nowrap}
+.bottombar{position:absolute;left:0;right:0;bottom:0;padding:14px 16px 26px;display:flex;gap:10px;align-items:center;background:linear-gradient(180deg,rgba(9,10,22,.9),#090A16);box-shadow:inset 0 1px 1px rgba(216,236,248,.22)}
+.bottombar .tx{font:500 14px Inter;color:var(--primary);padding:0 8px}
+
+/* ---------- history ---------- */
+.hfilter{display:flex;gap:8px;padding:4px 16px 8px;overflow:hidden}
+.hsearch{margin:6px 16px 4px;height:48px;border-radius:999px;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(186,214,247,.035);box-shadow:inset 0 0 0 1px var(--outline);color:var(--muted);font:400 15px Inter}
+.light .hsearch{background:rgba(255,255,255,.7)}
+.hrow{margin:0 16px 8px;padding:12px 8px 12px 14px;display:flex;gap:14px;align-items:center}
+.hrow .t{flex:1;min-width:0}.hrow .t b{display:block;font:500 16px/22px Inter;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrow .t p{font:400 13.5px/19px Inter;color:var(--body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hrow .t small{font:400 12.5px/18px Inter;color:var(--muted)}
+.star{color:var(--amber)}.star.off{color:var(--body)}
+
+/* ---------- actions ---------- */
+.fab{position:absolute;right:16px;bottom:24px;height:56px;padding:0 22px 0 18px;border-radius:999px;display:flex;align-items:center;gap:10px;font:500 15px Inter;color:#fff;background:linear-gradient(100deg,var(--brand-a),var(--brand-b));box-shadow:0 12px 30px -6px var(--brand-glow),inset 0 1px 0 rgba(255,255,255,.32)}
+.intro{padding:2px 20px 6px;font:400 14px/20px Inter;color:var(--body);display:flex;gap:12px;align-items:baseline}
+.intro .mono{color:var(--on);white-space:nowrap}
+
+/* ---------- chat ---------- */
+.qpill{min-height:48px;border-radius:12px;display:flex;align-items:center;gap:8px;padding:10px 14px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--violet) 14%,transparent),color-mix(in srgb,var(--violet) 5%,transparent));
+  box-shadow:inset 0 1px 1px color-mix(in srgb,var(--violet) 38%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--violet) 24%,transparent)}
+.qpill b{font:500 14px Inter;color:var(--on);white-space:nowrap}
+.qpill .mono{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--body)}
+.qpill .ico{color:var(--violet)}.qpill .ico:last-child{color:var(--body)}
+.bubble-wrap{display:flex;justify-content:flex-end}
+.bubble{width:85%;padding:12px;border-radius:18px 18px 6px 18px;font:400 14px/20px Inter;color:var(--on);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--violet) 24%,transparent),color-mix(in srgb,var(--blue) 14%,transparent));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--violet) 38%,transparent)}
+.ans{position:relative;padding-left:14px;display:flex;flex-direction:column;gap:2px}
+.ans:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;border-radius:2px;background:linear-gradient(180deg,color-mix(in srgb,var(--mint) 85%,transparent),transparent)}
+.ans p{font:400 16px/24px Inter;color:var(--on)}
+.ansact{display:flex;gap:4px;margin-left:-8px}
+.ansact span{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;font:500 12.5px Inter;color:var(--c)}
+.tx2{font:500 14px Inter;color:var(--primary);padding:0 10px}
+
+/* ---------- snip sheet ---------- */
+.sheet.tall{gap:16px;padding-bottom:20px}
+.thumb{height:180px;display:grid;place-items:center}
+.thumb .frm{width:272px;height:180px;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 0 0 1px color-mix(in srgb,var(--cyan) 50%,transparent),0 0 22px -6px color-mix(in srgb,var(--cyan) 55%,transparent)}
+.thumb .frm > div{transform-origin:0 0;transform:scale(.8571)}
+.crop{width:320px;height:210px;position:relative;background:linear-gradient(160deg,#f5f1e8,#e6dfd0)}
+.inv{position:absolute;left:12px;top:12px;width:296px;height:186px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.14);padding:16px 18px;color:#20243a}
+.inv .h{font:700 17px/22px Manrope;color:#20243a}
+.inv .ln{height:8px;border-radius:4px;background:#d5d9e6;margin:10px 0 0}
+.inv .tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:20px;padding-top:14px;border-top:1px solid #e3e6ef;font:400 14px Inter;color:#59607a}
+.inv .tot strong{font:700 26px Manrope;color:#20243a}
+.inv .note{margin-top:12px;font:400 13px/18px Inter;color:#59607a}
+.lblx{font:500 14px Inter;color:var(--body)}
+
+/* ---------- history detail (XML screen) ---------- */
+.ttlx{font:700 22px/28px Manrope;color:var(--h1);text-shadow:0 0 14px var(--hglow);flex:1}
+.dhead{display:flex;align-items:center;gap:16px;padding:8px 16px 0}
+.dhead .chipico{width:48px;height:48px;border-radius:14px}
+.dhead .t b{display:block;font:600 20px/26px Manrope;color:var(--on)}
+.dhead .t span{display:block;font:400 13.5px/19px Inter;color:var(--body)}
+.favpill{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 20px 0 14px;border-radius:999px;margin:16px 16px 0;font:400 16px Inter;color:var(--on);background:var(--glass-strong);box-shadow:inset 0 1px 1px var(--rim),inset 0 0 0 1px var(--edge);align-self:flex-start}
+.lbl{display:flex;align-items:center;gap:8px;margin:24px 16px 0}
+.lbl:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.lbl span{font:600 12px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--body)}
+.lbl:after{content:"";flex:1;height:1px;margin-left:4px;background:linear-gradient(90deg,var(--hair),transparent)}
+.dpanel{margin:12px 16px 0;padding:16px;font:400 16px/24px Inter;color:var(--on)}
+.dbar{position:absolute;left:0;right:0;bottom:0;padding:16px 16px 24px;display:flex;gap:10px}
+.dbar>*{flex:1;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;font:600 14px Inter}
+.dbar .fill{background:linear-gradient(90deg,var(--brand-a),var(--brand-b));color:#fff}
+.dbar .tonal{background:var(--glass-strong);box-shadow:inset 0 1px 1px var(--rim),inset 0 0 0 1px var(--edge);color:var(--on)}
+.dbar .danger{background:linear-gradient(180deg,var(--glass-top),var(--glass));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rose) 55%,transparent);color:var(--rose)}
+
+/* bar order: first up / last down are disabled */
+.dis{opacity:.35}
+</style>
+</head>
+<body>
+<div class="board" id="board"></div>
+
+<script>
+const I = {
+  check:"M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
+  close:"M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  copy:"M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+  refresh:"M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+  crop:"M17 15h2V7c0-1.1-.9-2-2-2H9v2h8v8zM7 17V1H5v4H1v2h4v10c0 1.1.9 2 2 2h10v4h2v-4h4v-2H7z",
+  key:"M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z",
+  history:"M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
+  search:"M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
+  del:"M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+  chev:"M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z",
+  back:"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+  up:"M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
+  tune:"M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
+  star:"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
+  spell:"M12.45 16h2.09L9.43 3H7.57L2.46 16h2.09l1.12-3h5.64l1.14 3zm-6.02-5L8.5 5.48 10.57 11H6.43zm15.16.59l-8.09 8.09L9.83 16l-1.41 1.41 5.09 5.09L23 13l-1.41-1.41z",
+  wand:"M7.5 5.6L10 7 8.6 4.5 10 2 7.5 3.4 5 2l1.4 2.5L5 7zm12 9.8L17 14l1.4 2.5L17 19l2.5-1.4L22 19l-1.4-2.5L22 14zM22 2l-2.5 1.4L17 2l1.4 2.5L17 7l2.5-1.4L22 7l-1.4-2.5zm-7.63 5.29c-.39-.39-1.02-.39-1.41 0L1.29 18.96c-.39.39-.39 1.02 0 1.41l2.34 2.34c.39.39 1.02.39 1.41 0L16.7 11.05c.39-.39.39-1.02 0-1.41l-2.33-2.35zm-1.03 5.49l-2.12-2.12 2.44-2.44 2.12 2.12-2.44 2.44z",
+  edit:"M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+  chat:"M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z",
+  text:"M2.5 4v3h5v12h3V7h5V4h-13zm19 5h-9v3h3v7h3v-7h3V9z",
+  globe:"M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z",
+  palette:"M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z",
+  add:"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+  face:"M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zM9 10.2a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm6 0a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zM8.4 14.6c.9 1.4 2.1 2.1 3.6 2.1s2.7-.7 3.6-2.1l-1.2-.8c-.6.9-1.4 1.4-2.4 1.4s-1.8-.5-2.4-1.4z",
+  quote:"M6 17h3l2-4V7H5v6h3zm8 0h3l2-4V7h-6v6h3z",
+  expand:"M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z",
+  share:"M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z",
+  editnote:"M3 10h11v2H3zm0-2h11V6H3zm0 8h7v-2H3zm15.01-3.13l.71-.71c.39-.39 1.02-.39 1.41 0l.71.71c.39.39.39 1.02 0 1.41l-.71.71-2.12-2.12zm-.71.71l-5.3 5.3V21h2.12l5.3-5.3-2.12-2.12z",
+  doc:"M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z",
+  bulb:"M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z",
+  starb:"M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z",
+  replace:"M11 6c1.38 0 2.63.56 3.54 1.46L12 10h6V4l-2.05 2.05C14.68 4.78 12.93 4 11 4c-3.53 0-6.43 2.61-6.92 6H6.1c.46-2.28 2.48-4 4.9-4zm5.64 9.14c.66-.9 1.12-1.97 1.28-3.14H15.9c-.46 2.28-2.48 4-4.9 4-1.38 0-2.63-.56-3.54-1.46L10 12H4v6l2.05-2.05C7.32 17.22 9.07 18 11 18c1.55 0 2.98-.51 4.14-1.36L20 21.49 21.49 20l-4.85-4.86z",
+  psy:"M13 8.57c-.79 0-1.43.64-1.43 1.43s.64 1.43 1.43 1.43 1.43-.64 1.43-1.43-.64-1.43-1.43-1.43zM13 3C9.25 3 6.2 5.94 6.01 9.64L4.1 12.2c-.25.33-.01.8.4.8H6v3c0 1.1.9 2 2 2h1v3h7v-4.68c2.36-1.12 4-3.53 4-6.32 0-3.87-3.13-7-7-7zm3 7c0 .13-.01.24-.03.36l.8.62c.07.06.09.16.04.24l-.75 1.3c-.05.08-.14.11-.23.08l-.94-.38c-.19.15-.4.27-.63.37l-.14 1c-.01.09-.09.16-.18.16h-1.5c-.09 0-.17-.07-.18-.16l-.14-1c-.23-.09-.43-.22-.63-.37l-.94.38c-.08.03-.18 0-.23-.08l-.75-1.3c-.05-.08-.03-.18.04-.24l.8-.62c-.02-.12-.03-.24-.03-.36s.01-.24.03-.36l-.8-.62c-.07-.06-.09-.16-.04-.24l.75-1.3c.05-.08.14-.11.23-.08l.94.38c.19-.15.4-.27.63-.37l.14-1c.01-.09.09-.16.18-.16h1.5c.09 0 .17.07.18.16l.14 1c.23.09.43.22.63.37l.94-.38c.08-.03.18 0 .23.08l.75 1.3c.05.08.03.18-.04.24l-.8.62c.02.12.03.24.03.36z",
+  full:"M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z",
+};
+const ic=(n,c='')=>`<svg class="ico ${c}" viewBox="0 0 24 24"><path d="${I[n]}"/></svg>`;
+const status=(t='9:41')=>`<div class="status"><span>${t}</span><span class="r"><u></u><s></s></span></div>`;
+const lattice=(extra='')=>`<div class="lat"><i class="v" style="left:16px"></i><i class="v" style="right:16px"></i><i class="h" style="top:112px"></i>
+ <i class="d" style="left:16px;top:112px"></i><i class="d" style="right:16px;top:112px"></i>${extra}</div>`;
+const topbar=(t,right='')=>`<div class="top"><div class="back">${ic('back')}</div><div class="ttl">${t}</div>${right}</div>`;
+const tile=(c,icon,title,sub,trail='<span class="chev">'+ic('chev')+'</span>')=>`<div class="glass tile" style="--c:var(--${c})"><div class="chipico">${ic(icon)}</div><div class="t"><b>${title}</b><span>${sub}</span></div>${trail}</div>`;
+const sec=(t,c='primary',e='')=>`<div class="sec" style="--c:var(--${c})">${e?'<em>'+e+'</em>':''}<span>${t}</span></div>`;
+
+/* hero circuit scene */
+const hero=`
+<svg viewBox="0 0 380 188" width="380" height="188" style="display:block;margin:0 auto;overflow:visible">
+ <defs>
+  <radialGradient id="mglow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#6B3DF5" stop-opacity=".55"/><stop offset=".55" stop-color="#4263F0" stop-opacity=".16"/><stop offset="1" stop-color="#4263F0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="mbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B1E3C"/><stop offset="1" stop-color="#0B0C1C"/></linearGradient>
+  <linearGradient id="arch" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D8ECF8"/><stop offset="1" stop-color="#8E7BFF"/></linearGradient>
+  <linearGradient id="trace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#BACFF7" stop-opacity=".30"/><stop offset="1" stop-color="#BACFF7" stop-opacity=".12"/></linearGradient>
+  <linearGradient id="traceR" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#BACFF7" stop-opacity=".30"/><stop offset="1" stop-color="#BACFF7" stop-opacity=".12"/></linearGradient>
+ </defs>
+ <circle cx="190" cy="94" r="104" fill="url(#mglow)"/>
+ <g fill="none" stroke-width="1.2" stroke-linejoin="round">
+  <path d="M78 36H118L134 52V78L150 94H156" stroke="url(#trace)"/>
+  <path d="M78 152H118L134 136V110L150 94" stroke="url(#trace)"/>
+  <path d="M302 36H262L246 52V78L230 94H224" stroke="url(#traceR)"/>
+  <path d="M302 152H262L246 136V110L230 94" stroke="url(#traceR)"/>
+  <path d="M156 94H224" stroke="#BACFF7" stroke-opacity=".10" stroke-dasharray="2 4"/>
+ </g>
+ <g fill="#BACFF7" fill-opacity=".55"><circle cx="78" cy="36" r="2"/><circle cx="78" cy="152" r="2"/><circle cx="302" cy="36" r="2"/><circle cx="302" cy="152" r="2"/><circle cx="150" cy="94" r="2.4"/><circle cx="230" cy="94" r="2.4"/></g>
+ <!-- pulses -->
+ <circle r="3.2" fill="#A99BFF"><animateMotion dur="3s" repeatCount="indefinite" path="M78 36H118L134 52V78L150 94H156"/></circle>
+ <circle cx="130" cy="36" r="3" fill="#A99BFF" opacity=".95"/><circle cx="130" cy="36" r="8" fill="#A99BFF" opacity=".18"/>
+ <circle cx="134" cy="128" r="3" fill="#56D9F2"/><circle cx="134" cy="128" r="8" fill="#56D9F2" opacity=".18"/>
+ <circle cx="258" cy="40" r="3" fill="#5BE3AE"/><circle cx="258" cy="40" r="8" fill="#5BE3AE" opacity=".18"/>
+ <circle cx="240" cy="120" r="3" fill="#FFC766"/><circle cx="240" cy="120" r="8" fill="#FFC766" opacity=".18"/>
+ <!-- satellites -->
+ ${[['text',56,'#A99BFF',14],['crop',56,'#56D9F2',130],['chat',324,'#5BE3AE',14],['history',324,'#FFC766',130]].map(([n,x,c,y])=>`
+ <g transform="translate(${x-22+ (x>200?0:0)} ${y+0})">
+  <rect x="0" y="0" width="44" height="44" rx="14" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-opacity=".32"/>
+  <rect x=".5" y=".5" width="43" height="43" rx="13.5" fill="none" stroke="url(#mbody)" stroke-opacity="0"/>
+  <path d="M6 6.5Q22 3 38 6.5" stroke="#fff" stroke-opacity=".35" fill="none" stroke-linecap="round"/>
+  <g transform="translate(10 10)" fill="${c}"><path d="${I[n]}"/></g>
+ </g>`).join('')}
+ <!-- central module -->
+ <g transform="translate(154 58)">
+  <rect x="-3" y="-3" width="78" height="78" rx="23" fill="none" stroke="#C2CCFF" stroke-opacity=".12"/>
+  <rect width="72" height="72" rx="20" fill="url(#mbody)" stroke="#BACFF7" stroke-opacity=".18"/>
+  <path d="M14 1.2H58" stroke="#D8ECF8" stroke-opacity=".65" stroke-linecap="round" stroke-width="1.4"/>
+  <circle cx="36" cy="40" r="26" fill="#6B3DF5" fill-opacity=".20"/>
+  <path d="M17 46V41Q36 14 55 41V46" fill="none" stroke="url(#arch)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M13 51H59" stroke="url(#arch)" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="36" cy="30" r="3" fill="#fff"/><circle cx="36" cy="30" r="7" fill="#C2CCFF" fill-opacity=".25"/>
+ </g>
+</svg>`;
+
+/* ================= 1. Settings ================= */
+const settings=`
+<div class="phone dark"><div class="aurora"></div>${lattice()}${status()}
+ <div class="screen">
+  ${topbar('Settings')}
+  <div style="text-align:center;margin-top:-4px">${hero}
+   <div class="ttl" style="font-size:30px;line-height:36px;margin-top:2px;font-weight:500">AIPromptBridge</div>
+   <div style="margin-top:10px"><span class="status-pill"><i class="dot" style="--c:var(--mint)"></i>Ready · <span class="mono" style="font-size:12.5px">gemini-3.5-flash</span> · 2 keys</span></div>
+  </div>
+  ${sec('Connection','blue')}
+  ${tile('blue','globe','Connection profiles','Fast · <span class="mono">gemini-3.5-flash</span>')}
+  ${tile('amber','key','API keys','2 keys · rotation on')}
+  ${sec('Triggers','violet')}
+  ${tile('violet','text','Text selection menu','Show AIPromptBridge in the menu when you select text in other apps.','<div class="sw on"></div>')}
+  ${tile('cyan','crop','Quick Settings tile','Start Snip &amp; Ask from the notification shade.','<span style="font:500 14px Inter;color:var(--primary)">Add</span>')}
+ </div></div>`;
+
+/* hue per action icon = AipbAccent.forKey(iconId) with Rose excluded (see Color.kt) */
+const HUE={spell:'cyan',face:'blue',editnote:'amber',chat:'cyan',doc:'cyan',wand:'amber',psy:'amber',bulb:'cyan',key:'blue'};
+const chip=(icon,label,sel=false)=>`<div class="cap-btn${sel?' sel':''}" style="--c:var(--${HUE[icon]})">${ic(icon,'m')}${label}</div>`;
+const grayStatus=status('9:41').replace('class="status"','class="status" style="color:#222"');
+
+/* the app that was selected in / captured from: a plain light page with grey placeholder bars */
+const under=()=>`
+ <div class="under">${grayStatus}<div style="height:96px"></div>
+  <div class="l" style="width:46%;height:14px;background:#8f98b8"></div><div class="l"></div><div class="l hl" style="width:80%"></div><div class="l hl"></div><div class="l hl" style="width:52%"></div><div class="l"></div><div class="l" style="width:70%"></div></div>
+ <div class="scrim"></div>`;
+
+const SEL='I wanted to follow up on the proposal sent last Thursday. Please let me know if we have any questions.';   // 102 chars
+const OUT='I wanted to follow up on the proposal we sent last Thursday. Please let me know if you have any questions.'; // 106 chars, 2 changes
+
+/* ================= 2. Text edit sheet (result with word diff) ================= */
+const editSheet=theme=>`
+<div class="phone ${theme}">${under()}
+ <div class="sheet"><div class="handle"></div>
+  <div class="hdr"><div class="seg"><span class="on">${ic('edit','s')}Edit</span><span>${ic('chat','s')}Chat</span></div>
+   <div class="pchip"><i class="dot" style="--c:var(--mint)"></i><span class="mono">Fast · gemini-3.5-flash</span></div><div class="circle">${ic('close','m')}</div></div>
+  <div style="display:flex;gap:8px;align-items:center"><div class="chips" style="padding-right:0;margin-right:0">${chip('spell','Fix Grammar',true)}${chip('face','Humanizer')}${chip('editnote','Rewrite')}${chip('chat','Casual')}</div>
+   <div class="circle" style="background:linear-gradient(135deg,var(--brand-a),var(--brand-b));box-shadow:0 6px 16px -4px var(--brand-glow);flex:none;color:#fff">${ic('tune','m')}</div></div>
+  <div class="glass panel" style="--c:var(--violet)">
+   <div class="diff">I wanted to follow up on the proposal <ins>we</ins> sent last Thursday. Please let me know if <del>we</del><ins>you</ins> have any questions.</div>
+   <div class="meta">${ic('check','s')}2 changes · 106 chars</div></div>
+  <div class="primary">${ic('check','m')}Replace selection</div>
+  <div class="row2"><div class="cap-btn" style="--c:var(--cyan)">${ic('copy','m')}Copy</div><div class="cap-btn" style="--c:var(--amber)">${ic('refresh','m')}Retry</div></div>
+  <div class="field"><span>Or tell it what to change…</span><div class="send">${ic('up','m')}</div></div>
+ </div></div>`;
+const edit=editSheet('dark');
+const editLight=editSheet('light');
+
+/* ================= 3. Chat mode ================= */
+const chat=`
+<div class="phone dark">${under()}
+ <div class="sheet"><div class="handle"></div>
+  <div class="hdr"><div class="seg"><span>${ic('edit','s')}Edit</span><span class="on">${ic('chat','s')}Chat</span></div>
+   <div class="pchip"><i class="dot" style="--c:var(--mint)"></i><span class="mono">Fast · gemini-3.5-flash</span></div><div class="circle">${ic('close','m')}</div></div>
+  <div class="qpill">${ic('quote','m')}<b>102 characters selected</b><span class="mono">"I wanted to follow up on the..."</span>${ic('expand')}</div>
+  <div class="bubble-wrap"><div class="bubble">Make this sound more decisive</div></div>
+  <div class="ans"><p>I'm following up on the proposal we sent last Thursday. Send any questions my way and I'll answer them this week.</p>
+   <div class="ansact"><span style="--c:var(--cyan)">${ic('copy','s')}Copy</span><span style="--c:var(--primary)">${ic('replace','s')}Replace</span><span style="--c:var(--amber)">${ic('refresh','s')}Retry</span></div></div>
+  <div style="display:flex;gap:8px;align-items:center"><div class="chips">${chip('spell','Fix Grammar')}${chip('face','Humanizer')}${chip('editnote','Rewrite')}${chip('chat','Casual')}</div></div>
+  <div class="field"><span>Ask a question or request changes…</span><div class="send">${ic('up','m')}</div></div>
+ </div></div>`;
+
+/* ================= 4. Snip: region selector ================= */
+const crop=`<div class="crop"><div class="inv"><div class="h">Invoice #1042</div><div class="ln" style="width:62%"></div><div class="tot"><span>Total due</span><strong>$318.00</strong></div><div class="note">Payable within 14 days of the issue date.</div></div></div>`;
+const snip=`
+<div class="phone dark">
+ <div class="shot">${grayStatus}<div class="bar"></div>
+  <div class="card" style="margin-top:14px"><div class="ln" style="width:40%;height:12px;background:#9aa3bd"></div><div class="ln"></div><div class="ln" style="width:90%"></div></div>
+  <div style="position:absolute;left:46px;top:228px;width:320px;height:210px;overflow:hidden">${crop}</div>
+  <div class="card" style="position:absolute;left:0;right:0;top:456px;margin:0 16px"><div class="ln"></div><div class="ln" style="width:60%"></div></div>
+  <div class="card" style="position:absolute;left:0;right:0;top:546px;margin:0 16px;height:120px;background:linear-gradient(135deg,#dfe6ff,#f3e9ff)"><div class="ln" style="width:55%;background:#aeb7de"></div><div class="ln" style="width:80%"></div></div></div>
+ <div class="selbox" style="width:320px;height:210px"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div>
+ <div class="hint">${ic('crop','m')}Drag to select a region</div>
+ <div class="readout mono" style="font-size:13px;top:450px;right:46px">834 × 551</div>
+ <div class="bottombar"><span class="tx">Cancel</span><div class="cap-btn" style="flex:1;--c:var(--cyan)">${ic('full','m')}Full screen</div>
+  <div class="primary" style="flex:1;height:44px;font-size:14px;width:auto">Use selection</div></div>
+</div>`;
+
+/* ================= 5. Snip: action sheet with a result ================= */
+const snipSheet=`
+<div class="phone dark">
+ <div class="shot" style="filter:none">${grayStatus}<div class="bar"></div>
+  <div class="card"><div class="ln" style="width:40%;height:12px;background:#9aa3bd"></div><div class="ln"></div></div></div>
+ <div class="scrim"></div>
+ <div class="sheet tall"><div class="handle"></div>
+  <div class="hdr"><span style="color:var(--cyan);display:flex">${ic('crop','m')}</span><span class="mono" style="color:var(--on);font-size:14px">834 × 551 · PNG</span><span style="flex:1"></span><span class="tx2">Retake</span><div class="circle">${ic('close','m')}</div></div>
+  <div class="thumb"><div class="frm">${crop}</div></div>
+  <div style="display:flex;flex-direction:column;gap:8px"><span class="lblx">Send result to</span>
+   <div class="seg" style="align-self:flex-start"><span class="on">${ic('chat','s')}Show</span><span>Copy</span><span>Share</span></div></div>
+  <div style="display:flex"><div class="chips" style="gap:8px">${chip('wand','Quick Extract')}${chip('psy','Smart Extract')}${chip('doc','To Markdown')}</div></div>
+  <div style="display:flex;flex-direction:column;gap:12px">
+   <div class="glass panel" style="--c:var(--cyan)"><div class="diff">Invoice #1042 — Total due: $318.00, payable within 14 days of the issue date.</div></div>
+   <div class="row2"><div class="cap-btn" style="--c:var(--cyan)">${ic('copy','m')}Copy</div><div class="cap-btn" style="--c:var(--mint)">${ic('share','m')}Share</div></div>
+   <div class="cap-btn" style="--c:var(--violet);width:100%">${ic('chat','m')}Continue in chat</div></div>
+  <div class="field"><span>Ask about this image…</span><div class="send">${ic('up','m')}</div></div>
+ </div></div>`;
+
+/* ================= 6. History ================= */
+const hrow=(c,icon,title,prev,meta,fav)=>`<div class="glass hrow" style="--c:var(--${c})"><div class="chipico">${ic(icon)}</div><div class="t"><b>${title}</b><p>${prev}</p><small>${meta}</small></div>
+ <span class="${fav?'star':'star off'}">${ic(fav?'star':'starb')}</span><span style="color:var(--body);padding:0 6px">${ic('del')}</span></div>`;
+const hist=`
+<div class="phone dark"><div class="aurora"></div>${lattice()}${status()}
+ <div class="screen">${topbar('History','<span style="font:500 14px Inter;color:var(--rose);padding:0 10px">Clear</span>')}
+  <div class="hsearch">${ic('search')}Search history</div>
+  <div class="hfilter"><div class="cap-btn sel">All 5</div><div class="cap-btn">Text 2</div><div class="cap-btn">Snip 2</div><div class="cap-btn">Chats 1</div><div class="cap-btn" style="--c:var(--amber)">${ic('starb','m')}Favorites</div></div>
+  ${sec('Today','amber')}
+  ${hrow('violet','text','Fix Grammar','I wanted to follow up on the proposal we sent last Thursday. Please let me know if you have any questions.','Text Edit · 9:12 AM',true)}
+  ${hrow('cyan','crop','Quick Extract','Invoice #1042 — Total due: $318.00, payable within 14 days of the issue date.','Snip &amp; Ask · 8:47 AM',false)}
+  ${hrow('mint','chat','Make this sound more decisive','I’m following up on the proposal we sent last Thursday. Send any questions my way and I’ll answer them this week.','Chat · 8:30 AM',false)}
+  ${sec('Yesterday','amber')}
+  ${hrow('violet','text','Humanizer','Thanks for getting back to me so quickly. I really appreciate you taking the time to walk me through it.','Text Edit · 6:05 PM',true)}
+  ${hrow('cyan','crop','To Markdown','## Release notes - Faster startup - Fixes a crash when opening a saved chat from the notification shade.','Snip &amp; Ask · 2:21 PM',false)}
+ </div></div>`;
+
+/* ================= 7. History detail (the one XML screen) ================= */
+const latV=`<div class="lat"><i class="v" style="left:16px;background:var(--lattice)"></i><i class="v" style="right:16px;background:var(--lattice)"></i></div>`; // the XML backdrop has the two vertical lines only
+const hdetail=`
+<div class="phone dark"><div class="aurora"></div>${latV}${status()}
+ <div class="screen">
+  <div class="top" style="height:64px;padding:8px 16px 8px 12px"><div class="back" style="width:48px;height:48px">${ic('back')}</div><div class="ttlx" style="margin-left:4px">History entry</div></div>
+  <div class="dhead"><div class="chipico" style="--c:var(--violet)">${ic('text')}</div><div class="t"><b>Fix Grammar</b><span>Text Edit</span><span>Nov 30, 2026, 9:12 AM</span></div></div>
+  <div class="favpill"><span class="star">${ic('star')}</span>Favorite</div>
+  <div class="lbl" style="--c:var(--violet)"><span>Input</span></div>
+  <div class="glass dpanel">${SEL}</div>
+  <div class="lbl" style="--c:var(--mint)"><span>Output</span></div>
+  <div class="glass dpanel">${OUT}</div>
+  <div class="dbar"><div class="fill">Copy</div><div class="tonal">Share</div><div class="danger">Delete</div></div>
+ </div></div>`;
+
+/* ================= 8. Actions (prompt editor) ================= */
+const bar=(icon,t,first,last)=>`<div class="glass" style="margin:0 16px 6px;padding:4px 4px 4px 14px;display:flex;align-items:center;gap:14px;min-height:52px;--c:var(--${HUE[icon]})"><span style="color:var(--${HUE[icon]});display:flex">${ic(icon)}</span><b style="flex:1;font:500 16px Inter">${t}</b><span class="${first?'dis':''}" style="color:var(--on);padding:8px;display:flex">${ic('up')}</span><span class="${last?'dis':''}" style="color:var(--on);padding:8px;display:flex;transform:rotate(180deg)">${ic('up')}</span></div>`;
+const arow=(icon,t,p,on)=>`<div class="glass tile" style="--c:var(--${HUE[icon]});min-height:64px;${on?'':'opacity:.9'}"><div class="chipico" style="${on?'':'filter:saturate(.3);opacity:.7'}">${ic(icon)}</div><div class="t"><b>${t}</b><span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${p}</span></div><div class="sw ${on?'on':''}"></div></div>`;
+const actions=`
+<div class="phone dark"><div class="aurora"></div>${lattice()}${status()}
+ <div class="screen">${topbar('Actions')}
+  <div style="padding:2px 16px 6px"><div class="seg" style="display:flex"><span class="on" style="flex:1;justify-content:center">${ic('edit','s')}Text</span><span style="flex:1;justify-content:center">${ic('crop','s')}Snip</span></div></div>
+  <div class="intro"><span class="mono">7 on bar</span><span>Switch actions on to show them in the sheet. Reorder the bar below.</span></div>
+  ${sec('Bar order','violet')}
+  ${bar('spell','Fix Grammar',true,false)}${bar('face','Humanizer')}${bar('editnote','Rewrite')}${bar('chat','Casual')}${bar('doc','Summarize')}${bar('bulb','Explain')}${bar('key','Key Points',false,true)}
+  ${sec('Text Edit','violet','4 on bar')}
+  ${arow('spell','Fix Grammar','Proofread the following text. Correct any grammar, spelling, or punctuation errors while preserving the original voice.',true)}
+  <div class="fab">${ic('add')}New action</div>
+ </div></div>`;
+
+/* ================= 9. Light theme ================= */
+const lightSettings=`
+<div class="phone light"><div class="aurora"></div>${lattice()}${status()}
+ <div class="screen">
+  ${topbar('Settings')}
+  <div style="text-align:center;margin-top:-4px">${hero.replace(/#D8ECF8/g,'#3A3F9A').replace(/#BACFF7/g,'#4B5AC0')}
+   <div class="ttl" style="font-size:30px;line-height:36px;margin-top:2px;font-weight:500">AIPromptBridge</div>
+   <div style="margin-top:10px"><span class="status-pill"><i class="dot" style="--c:var(--mint)"></i>Ready · <span class="mono" style="font-size:12.5px">gemini-3.5-flash</span> · 2 keys</span></div>
+  </div>
+  ${sec('Connection','blue')}
+  ${tile('blue','globe','Connection profiles','Fast · <span class="mono">gemini-3.5-flash</span>')}
+  ${tile('amber','key','API keys','2 keys · rotation on')}
+  ${sec('Triggers','violet')}
+  ${tile('violet','text','Text selection menu','Show AIPromptBridge in the menu when you select text in other apps.','<div class="sw on"></div>')}
+  ${tile('cyan','crop','Quick Settings tile','Start Snip &amp; Ask from the notification shade.','<span style="font:500 14px Inter;color:var(--primary)">Add</span>')}
+ </div></div>`;
+
+/* name -> [caption, html]; `name` is what the README export script looks up (data-n) */
+const cells=[
+ ['settings','<b>Settings</b> — home, with the “bridge” schematic hero',settings],
+ ['edit','<b>Text Edit sheet</b> — result with word diff',edit],
+ ['chat','<b>Chat</b> — selection pill, bubbles, action chips',chat],
+ ['snipsel','<b>Snip</b> — region selector',snip],
+ ['snipsheet','<b>Snip</b> — action sheet with a result',snipSheet],
+ ['history','<b>History</b> — glass rows, hue per tool',hist],
+ ['hdetail','<b>History entry</b> — the one XML screen',hdetail],
+ ['actions','<b>Actions</b> — bar order, switches, gradient FAB',actions],
+ ['lightsettings','<b>Light theme</b> — Settings',lightSettings],
+ ['lightedit','<b>Light theme</b> — Text Edit sheet',editLight],
+];
+document.getElementById('board').innerHTML=cells.map(([n,c,h])=>`<div data-n="${n}"><div class="cap">${c}</div>${h}</div>`).join('');
+</script>
+</body></html>

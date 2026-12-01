@@ -8,6 +8,10 @@
 
 An Android port of the desktop app [AIPromptBridge](https://github.com/zaxx-q/AIPromptBridge). It brings AI text editing and screen snipping into any mobile app using Android's native text selection menu (`ACTION_PROCESS_TEXT`) and a Quick Settings tile.
 
+<p align="center">
+  <img src="docs/images/overview.png" width="900" alt="Settings, Text Edit sheet, Snip & Ask sheet and History in the Signal Glass dark theme" />
+</p>
+
 ---
 
 ## Features
@@ -17,7 +21,7 @@ An Android port of the desktop app [AIPromptBridge](https://github.com/zaxx-q/AI
 Select text in Chrome, Gmail, Keep, WhatsApp, or any other app, open the selection toolbar, and choose **AIPromptBridge**:
 
 <p align="center">
-  <img src="docs/images/feature_text_edit.png" width="460" alt="Text Edit bottom sheet" />
+  <img src="docs/images/feature_text_edit.png" width="300" alt="Text Edit bottom sheet showing a word diff with inserted words highlighted in mint and a removed word struck through in rose" />
 </p>
 
 A bottom sheet slides up over your current app with quick actions like Fix Grammar, Humanizer, Rewrite, Casual, and Summarize.
@@ -26,11 +30,6 @@ Changes appear as an inline word diff, with inserted text highlighted and remove
 
 You can also tap the Tune button to toggle prompt modifiers (like Shorter, More Formal, or Indonesian translation) or type custom instructions in the prompt field.
 
-- **Answers appear as they are written** (streaming). Press **Stop** to keep what has arrived: it is shown as an *incomplete* answer that you can copy or retry. The word diff is computed when the answer is complete. Streaming can be turned off in Settings or per connection profile.
-- **Pick a connection profile** for this sheet only with the profile chip next to the active profile name; Settings are not changed.
-- **Closing the sheet by accident is hard**: while a request runs, or when you have typed something you did not send, a swipe, a tap outside or Back asks first. The close button always closes.
-- Errors say what to do (wrong key, rate limit or used-up quota, no connection, timeout...) with the provider's own message below.
-
 ---
 
 ### Interactive chat mode
@@ -38,10 +37,10 @@ You can also tap the Tune button to toggle prompt modifiers (like Shorter, More 
 If you want to iterate or ask questions about the text you highlighted, switch from Edit to Chat on the same sheet:
 
 <p align="center">
-  <img src="docs/images/feature_chat.png" width="460" alt="Chat mode" />
+  <img src="docs/images/feature_chat.png" width="300" alt="Chat mode with the selected text in a collapsible pill, a user bubble, an assistant answer and the action bar" />
 </p>
 
-The original text stays visible in a collapsible pill at the top and is attached to the conversation context automatically. You can ask for variations, request specific tone adjustments, and copy or replace text directly from individual assistant messages. Answers stream in; if one is stopped or breaks off, the text that arrived stays in the conversation and **Retry** asks again.
+The original text stays visible in a collapsible pill at the top and is attached to the conversation context automatically. You can ask for variations, request specific tone adjustments, and copy or replace text directly from individual assistant messages.
 
 ---
 
@@ -50,9 +49,9 @@ The original text stays visible in a collapsible pill at the top and is attached
 Capture part of your screen and analyze it with multimodal models using a Quick Settings tile:
 
 <p align="center">
-  <img src="docs/images/feature_snip_selection.png" width="360" alt="Region crop selector" />
+  <img src="docs/images/feature_snip_selection.png" width="280" alt="Region selector with a cyan frame, crop marks and a live pixel readout" />
   &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/images/feature_snip.png" width="360" alt="Snip action sheet" />
+  <img src="docs/images/feature_snip.png" width="280" alt="Snip action sheet with the cropped image, the send-to switch, actions and the result" />
 </p>
 
 1. Tap the **Snip & Ask** tile in your notification shade from any screen.
@@ -61,7 +60,7 @@ Capture part of your screen and analyze it with multimodal models using a Quick 
 4. In the action sheet, pick an action like Quick Extract (OCR), Smart Extract, or To Markdown, or type a custom question about the image. The preview says what is actually sent (large crops are scaled down first, see [docs/SNIP_IMAGE_PIPELINE.md](docs/SNIP_IMAGE_PIPELINE.md)).
 5. The answer streams in and is shown with its Markdown (headings, lists, bold, code). Copy and Share hand over the original text; you can also continue in chat.
 
-If you continue in chat, the cropped screenshot remains attached to the conversation so you can ask follow-up questions about the image. The full-screen screenshot itself is released when the Snip flow ends.
+If you continue in chat, the cropped screenshot remains attached to the conversation so you can ask follow-up questions about the image.
 
 ---
 
@@ -70,7 +69,7 @@ If you continue in chat, the cropped screenshot remains attached to the conversa
 The app includes an editor to customize prompts and organize your action bar:
 
 <p align="center">
-  <img src="docs/images/feature_prompt_editor.png" width="380" alt="Actions and prompt editor" />
+  <img src="docs/images/feature_prompt_editor.png" width="300" alt="Actions screen with the bar order list, up and down controls, per-action switches and a New action button" />
 </p>
 
 - Reorder actions on the one-tap bar using accessible up and down controls.
@@ -83,6 +82,12 @@ The app includes an editor to customize prompts and organize your action bar:
 ### History
 
 Every finished Text Edit or Snip & Ask result is saved as **text only** (never a screenshot) and listed in **Settings → History** together with your saved chats:
+
+<p align="center">
+  <img src="docs/images/history_screen.png" width="280" alt="History list with search, filter chips and entries grouped by day, each tinted by its tool" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/images/history_detail.png" width="280" alt="History entry detail with input, output, Copy, Share and Delete" />
+</p>
 
 - **Search** across titles, questions and answers (a chat is searched through its whole conversation).
 - **Filter** by All, Text, Snip or Chats, or show only your **Favorites**.
@@ -97,7 +102,9 @@ The list is a Compose screen; the detail screen is one deliberate XML + View Bin
 ### Settings and security
 
 <p align="center">
-  <img src="docs/images/settings_screen.png" width="380" alt="Settings screen" />
+  <img src="docs/images/settings_screen.png" width="270" alt="Settings screen in the dark theme, with the bridge schematic, a status pill and grouped rows" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/images/theme_light.png" width="540" alt="The light theme: Settings and the Text Edit sheet" />
 </p>
 
 - **Supported providers**: Google Gemini, OpenAI, Anthropic Claude, OpenRouter, xAI (Grok), Mistral, Cohere, and custom OpenAI-compatible endpoints.
@@ -113,7 +120,7 @@ The list is a Compose screen; the detail screen is one deliberate XML + View Bin
 
 The project is split into two modules:
 
-- **`:core`** (Pure Kotlin / JVM): Providers, retry and rotation loops, key pools, profile resolution, prompt composition, LCS word diffing, crop math, and storage. It also holds the pure History logic (item hierarchy, search, filters, day grouping, retention caps). It has no Android dependencies and runs 441 unit tests on the desktop JVM. Streaming (SSE parsing, provider decoders), Markdown parsing, crop maths and error messages live here too.
+- **`:core`** (Pure Kotlin / JVM): Providers, retry and rotation loops, key pools, profile resolution, prompt composition, LCS word diffing, crop math, and storage. It also holds the pure History logic (item hierarchy, search, filters, day grouping, retention caps). It has no Android dependencies and runs 244 unit tests on the desktop JVM.
 - **`:app`** (Android / Jetpack Compose): Compose UI, system integrations (`ACTION_PROCESS_TEXT`, Quick Settings tile, `MediaProjection` foreground service), navigation, and Keystore encryption.
 
 ```
@@ -176,6 +183,7 @@ Release builds automatically sign the output APK using credentials from `keystor
 - [docs/STREAMING.md](docs/STREAMING.md): How streaming works, what each provider sends, and what still has to be checked on a device.
 - [docs/SNIP_IMAGE_PIPELINE.md](docs/SNIP_IMAGE_PIPELINE.md): How Snip crops are scaled and encoded, with measurements.
 - [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md): Design system tokens, color palettes, and contrast checks.
+- [docs/mockup/](docs/mockup/): The HTML mockup and scripts that render the screenshots above.
 - [docs/ORIGINAL_NOTES.md](docs/ORIGINAL_NOTES.md): Background notes from the original Python desktop application.
 - [docs/PEMETAAN_MATERI.md](docs/PEMETAAN_MATERI.md): Pemetaan materi kuliah/study club ke file dan kelas di kode (dalam Bahasa Indonesia).
 
