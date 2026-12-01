@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.aipromptbridge.AppContainer
 import com.aipromptbridge.core.engine.AiEngine
 import com.aipromptbridge.core.history.HistoryRecorder
+import com.aipromptbridge.core.profile.ConnectionProfile
+import com.aipromptbridge.core.profile.ProfilePicker
+import com.aipromptbridge.core.profile.ProfilePickerState
 import com.aipromptbridge.core.prompt.PromptAction
 import com.aipromptbridge.core.prompt.PromptCatalog
 import com.aipromptbridge.core.prompt.PromptComposer
@@ -24,8 +27,11 @@ import com.aipromptbridge.core.tool.ToolId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -106,6 +112,29 @@ class SnipViewModel(
     private val _responseMode = MutableStateFlow(initialResponseMode)
     val responseMode: StateFlow<ResponseMode> = _responseMode.asStateFlow()
 
+    /** The saved profiles and the active one, loaded once off the main thread; null until then. */
+    private val _profiles = MutableStateFlow<Pair<List<ConnectionProfile>, ConnectionProfile>?>(null)
+    private val _profileOverride = MutableStateFlow<String?>(null)
+
+    /**
+     * The profile chip and its menu, the same picker as in the Text Edit sheet ([ProfilePicker] does the thinking). The
+     * override is for THIS Snip only: it beats the action's profile and the active profile for every request from the sheet,
+     * including the chat that continues a result, and is forgotten when the flow ends. Nothing here touches the disk after
+     * start-up.
+     */
+    val profilePicker: StateFlow<ProfilePickerState> =
+        combine(_profiles, _profileOverride) { loaded, override ->
+            loaded?.let { (all, active) -> ProfilePicker.state(all, active, override) } ?: ProfilePickerState()
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, ProfilePickerState())
+
+    /** The chosen profile name, or null for "Default". Already checked against the saved profiles. */
+    val profileOverride: String? get() = profilePicker.value.selected
+
+    /** [name] = null means "Default" again. Applies to the next request (Retry included); a running one is not touched. */
+    fun selectProfile(name: String?) {
+        _profileOverride.value = name
+    }
+
     private var job: Job? = null
     private var cropJob: Job? = null
     private var runCounter = 0
@@ -129,6 +158,7 @@ class SnipViewModel(
             val tool = catalog.tool(ToolId.SNIP)
             customAction = tool.actions[PromptComposer.CUSTOM_ID]
             _bar.value = tool.barActions()
+            _profiles.value = engine.listProfiles() to engine.resolveProfile()
         }
     }
 
@@ -189,6 +219,7 @@ class SnipViewModel(
                     customInstruction = custom,
                     responseMode = _responseMode.value,
                 ),
+                sessionProfile = profileOverride,
                 // Called on the main thread, at most ~20 times a second, and never after this job ends or is cancelled.
                 onPartial = { partial -> _result.value = SnipResult.Streaming(action.label, partial) },
             )

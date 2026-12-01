@@ -50,6 +50,7 @@ import com.aipromptbridge.designsystem.AipbShape
 import com.aipromptbridge.designsystem.GlassIconButton
 import com.aipromptbridge.designsystem.InstructionField
 import com.aipromptbridge.designsystem.Panel
+import com.aipromptbridge.designsystem.ProfilePickerChip
 import com.aipromptbridge.designsystem.ReportToDismissGuard
 import com.aipromptbridge.designsystem.SecondaryButton
 import com.aipromptbridge.designsystem.SegmentedToggle
@@ -64,6 +65,7 @@ import com.aipromptbridge.feature.common.copyToClipboard
 import com.aipromptbridge.feature.common.shareText
 import com.aipromptbridge.feature.textedit.ChatMode
 import com.aipromptbridge.feature.textedit.ChatViewModel
+import com.aipromptbridge.feature.textedit.isBusy
 
 private val RESPONSE_MODES = listOf(ResponseMode.SHOW, ResponseMode.COPY, ResponseMode.SHARE)
 
@@ -86,6 +88,7 @@ fun SnipActionSheet(
     val result by viewModel.result.collectAsStateWithLifecycle()
     val bar by viewModel.bar.collectAsStateWithLifecycle()
     val mode by viewModel.responseMode.collectAsStateWithLifecycle()
+    val picker by viewModel.profilePicker.collectAsStateWithLifecycle()
     var instruction by rememberSaveable { mutableStateOf("") }
     // The field keeps its text after sending, so only a change since the last send counts as unsent.
     var sentInstruction by rememberSaveable { mutableStateOf("") }
@@ -110,6 +113,22 @@ fun SnipActionSheet(
     // The chat only exists for the result it was started from. Running another action, or retaking, shows the result view.
     val done = result as? SnipResult.Done
     val chatting = done != null && done.runId == chatRunId
+
+    // The chat's ViewModel is created here, not inside SnipChat, so the profile chip can be locked while a chat answer is
+    // coming (changing the profile then would mislabel that answer). One per result, keyed by the run: leaving to the result
+    // view and coming back resumes the same conversation, and rotation keeps it (the VM is scoped to the activity).
+    val chat: ChatViewModel? = if (chatting && done != null) {
+        val container = remember(context) { (context.applicationContext as AipbApp).container }
+        viewModel<ChatViewModel>(
+            key = "snip-chat-${done.runId}",
+            factory = SnipChatViewModelFactory(container, done, acting.payload, picker.selected),
+        )
+    } else {
+        null
+    }
+    val chatBusy = chat?.assistantState?.collectAsStateWithLifecycle()?.value?.isBusy == true
+    // The chat is a second view-model: hand it the choice, now and whenever it changes.
+    LaunchedEffect(chat, picker.selected) { chat?.setProfileOverride(picker.selected) }
 
     AipbBottomSheet(onDismiss = onClose) {
         // A running request or an unsent instruction makes swipe / scrim / back ask before closing (see AipbBottomSheet).
@@ -144,10 +163,20 @@ fun SnipActionSheet(
                 GlassIconButton(AipbIcons.Close, contentDescription = "Close", onClick = onClose)
             }
 
-            if (chatting && done != null) {
+            // Tap to use another profile for this snip only (the same picker as in the Text Edit sheet). Shown once the
+            // profiles are loaded, so an empty capsule never flashes; locked while a request is running.
+            if (picker.label.isNotEmpty()) {
+                ProfilePickerChip(
+                    state = picker,
+                    onSelect = viewModel::selectProfile,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && !chatBusy,
+                )
+            }
+
+            if (chat != null) {
                 SnipChat(
-                    done = done,
-                    acting = acting,
+                    chat = chat,
                     thumbnail = thumbnail,
                     onOpenSetup = onOpenSetup,
                     onEditActions = onEditActions,
@@ -259,24 +288,15 @@ fun SnipActionSheet(
     }
 }
 
-/**
- * Chat about the captured region. One ChatViewModel per result, keyed by [SnipResult.Done.runId]: leaving to the result
- * view and coming back resumes the same conversation, and rotation keeps it (the VM is scoped to the activity).
- */
+/** Chat about the captured region. The [chat] ViewModel (one per result) is created by [SnipActionSheet]. */
 @Composable
 private fun SnipChat(
-    done: SnipResult.Done,
-    acting: SnipStage.Acting,
+    chat: ChatViewModel,
     thumbnail: ImageBitmap,
     onOpenSetup: () -> Unit,
     onEditActions: () -> Unit,
 ) {
     val context = LocalContext.current
-    val container = remember(context) { (context.applicationContext as AipbApp).container }
-    val chat: ChatViewModel = viewModel(
-        key = "snip-chat-${done.runId}",
-        factory = SnipChatViewModelFactory(container, done, acting.payload),
-    )
     ChatMode(
         viewModel = chat,
         onReplace = {}, // read-only chat: there is no selection to replace, so the Replace button is never shown

@@ -10,7 +10,7 @@
 | Task | Command | Notes |
 |------|---------|-------|
 | Core unit tests | `./gradlew :core:test` | 441 tests, pure JVM — run after any `:core` change |
-| ViewModel unit tests | `./gradlew :app:testDebugUnitTest` | 12 tests (Text Edit, Chat); `SnipViewModel` holds `Bitmap`s and has none |
+| ViewModel unit tests | `./gradlew :app:testDebugUnitTest` | 14 tests (Text Edit, Chat); `SnipViewModel` holds `Bitmap`s and has none (its profile override is covered through `:core` tests and `ChatViewModelTest`) |
 | Build debug APK | `./gradlew :app:assembleDebug` | Requires Android SDK, `compileSdk = 37` |
 | Build release APK | `./gradlew :app:assembleRelease` | Signs with `keystore.properties` / env vars / debug fallback |
 | Full clean build | `./gradlew clean :core:test :app:assembleDebug` | |
@@ -93,6 +93,7 @@ tools/             generate_default_prompts.py, contrast_audit.py
 | Changing design tokens | Edit `designsystem/Color.kt`, `Type.kt`, `Shape.kt`. Run `contrast_audit.py` (it also checks text on glass over the strongest aurora). |
 | Adding a glow, gradient, glass or animated effect | Use or extend the helpers in `designsystem/Effects.kt` / `Circuit.kt`; screens do not hand-roll `Brush`/`BlurMaskFilter` code. Respect `rememberAmbientMotion()` (reduced-motion + previews). |
 | Giving a row, chip or panel a colour | Pick a signal hue by MEANING (see Design System below) through `AipbAccent`; never a raw `Color(...)` in a screen. |
+| Painting on a bottom sheet (aurora, border, handle) | Inside `AipbBottomSheet`'s column, never as the `modifier` of `ModalBottomSheet` (Material applies it before positioning the sheet, so it draws at the wrong place: a faint line across the screen). See its KDoc. |
 | Touching storage/keys | Keep in `:core` (except `KeystoreSecretCipher` which needs Android Keystore) |
 
 ## Golden Samples

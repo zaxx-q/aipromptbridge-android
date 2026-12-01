@@ -66,6 +66,11 @@ class ChatViewModel(
     private val image: ContentPart.Image? = null,
     /** An exchange that already happened (a Snip result) which this chat continues from. */
     private val seed: ChatSeed? = null,
+    /**
+     * The profile picked in the sheet when this chat is created (null = "Default"). A seeded chat writes its session
+     * immediately, so the choice has to be known by then, not only once [setProfileOverride] is called after composition.
+     */
+    initialProfileOverride: String? = null,
 ) : ViewModel() {
 
     private val _messages = MutableStateFlow<List<StoredMessage>>(emptyList())
@@ -88,7 +93,7 @@ class ChatViewModel(
      * The profile picked for this popup (Text Edit's picker), or null for "Default". Used by every request from now on and
      * recorded on the saved session with its next write. Changing it never writes by itself.
      */
-    @Volatile private var profileOverride: String? = null
+    @Volatile private var profileOverride: String? = initialProfileOverride
 
     fun setProfileOverride(name: String?) {
         profileOverride = name

@@ -104,10 +104,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:background="@drawable/history_detail_favorite_pill"
-                android:button="@drawable/history_detail_favorite"
+                android:button="@drawable/history_detail_favorite_button"
                 android:buttonTint="@null"
                 android:minHeight="48dp"
-                android:paddingStart="14dp"
+                android:paddingStart="0dp"
                 android:paddingEnd="20dp"
                 android:text="@string/history_detail_favorite" />
 

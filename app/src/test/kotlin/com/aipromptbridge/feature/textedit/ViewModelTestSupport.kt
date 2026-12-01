@@ -150,11 +150,18 @@ fun brokenAfter(vararg pieces: String, gapMs: Long = 25) =
 /** A non-streamed answer, for a profile with streaming turned off. */
 fun plainAnswer(text: String) = HttpResponse(200, """{"choices":[{"message":{"content":${jsonString(text)}}}]}""")
 
-/** Everything a ViewModel needs, around one scripted transport. */
-class Rig(vararg script: Any, streaming: Boolean = true) {
+/**
+ * Everything a ViewModel needs, around one scripted transport. The active profile is "P" (model "m"); with
+ * [withSecondProfile] there is also "Q" (model "q-model") for tests of the per-popup profile choice.
+ */
+class Rig(vararg script: Any, streaming: Boolean = true, withSecondProfile: Boolean = false) {
     val transport = ScriptedStreamTransport(*script)
     val catalog = PromptCatalog(InMemoryPromptsRepository())
-    private val profiles = InMemoryProfileRepository(listOf(ConnectionProfile("P", "openai", "m", streaming = streaming)), "P")
+    private val profiles = InMemoryProfileRepository(
+        listOf(ConnectionProfile("P", "openai", "m", streaming = streaming)) +
+            if (withSecondProfile) listOf(ConnectionProfile("Q", "openai", "q-model", streaming = streaming)) else emptyList(),
+        "P",
+    )
     val engine = AiEngine(
         profiles,
         KeyPoolRegistry(InMemoryKeyRepository(mapOf("openai" to listOf(KeyEntry("k", "not-a-real-key"))))),

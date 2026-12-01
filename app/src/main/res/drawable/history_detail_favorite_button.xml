@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Favorite CheckBox's button: the star selector with room around it.
+  A CompoundButton draws its button at the very edge of the view and ignores the view's padding (padding only moves the
+  text), so a paddingStart on the CheckBox left the star touching the pill's rounded edge. The room has to be part of the
+  drawable: 12dp on the left centres the 24dp star in the pill's 48dp end cap, 6dp on the right is the gap to the label
+  (with the star's own 2dp margin that is the usual 8dp). The right-to-left copy is in drawable-ldrtl.
+-->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/history_detail_favorite"
+    android:insetLeft="12dp"
+    android:insetRight="6dp" />

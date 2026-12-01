@@ -17,6 +17,8 @@ class SnipChatViewModelFactory(
     private val container: AppContainer,
     private val done: SnipResult.Done,
     private val payload: SnipPayload,
+    /** The profile chosen in the sheet's picker (null = "Default"), so the saved session records it from the start. */
+    private val profileOverride: String? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -32,5 +34,6 @@ class SnipChatViewModelFactory(
             barTool = ToolId.SNIP,
             image = ContentPart.Image(payload.mimeType, payload.base64), // the same encoding the first request used
             seed = ChatSeed.forAction(done.actionLabel, done.request, done.text),
+            initialProfileOverride = profileOverride,
         ) as T
 }

@@ -7,7 +7,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,12 +49,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -600,6 +604,14 @@ fun AipbExtendedFab(text: String, icon: ImageVector, onClick: () -> Unit, modifi
  * Standard bottom sheet used by TextEdit and Snip: 28dp top corners, an opaque dark surface (text contrast does not
  * depend on what is behind it) with a faint aurora at the top and a bright rim line, themed scrim, IME + nav bar aware.
  *
+ * Everything painted ON the sheet (aurora, rim, grab handle) lives inside the sheet's own column, for two reasons that
+ * both showed up as visible glitches:
+ *  - The `modifier` handed to [ModalBottomSheet] is applied BEFORE Material moves the sheet into place. A border passed
+ *    there is therefore drawn on an un-moved copy that starts at the top of the screen, and the bottom edge of that copy is
+ *    a faint line across the screen at y = the sheet's height (by the handle for a half-height sheet, elsewhere otherwise).
+ *  - Material's own handle is a separate 48dp strip above the content, so the aurora could not run behind it and the strip
+ *    showed as a thick dark band around the handle. [SheetGrabber] is part of the same column instead.
+ *
  * Accidental dismissal: a swipe down, a tap on the scrim and the back gesture all end as a request for the sheet to settle
  * Hidden. While the content reports something at stake ([ReportToDismissGuard]: a request in flight, unsent text) that
  * request is vetoed and a confirmation is shown instead. The sheet's own close button calls [onDismiss] directly: it is
@@ -611,6 +623,9 @@ fun AipbBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -
     val guard = remember { DismissGuard() }
     var confirming by remember { mutableStateOf<DismissReason?>(null) }
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    // Closing that does not come from a gesture on the sheet (the handle's "dismiss" action, for screen readers) is asked
+    // about exactly like swipe, scrim and back.
+    val requestClose: () -> Unit = { guard.reason?.let { confirming = it } ?: currentOnDismiss() }
 
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
@@ -628,18 +643,14 @@ fun AipbBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -
     val cs = MaterialTheme.colorScheme
     ModalBottomSheet(
         // Reached only when the veto above did not apply; guarded again so a changed Material behaviour cannot bypass it.
-        onDismissRequest = { guard.reason?.let { confirming = it } ?: currentOnDismiss() },
-        modifier = Modifier.border(
-            width = 1.dp,
-            brush = Brush.verticalGradient(0f to x.rimLight, 0.12f to x.glassEdge, 1f to x.hairline),
-            shape = SheetShape,
-        ),
+        onDismissRequest = requestClose,
+        // No `modifier` on purpose (see above) and no Material handle: SheetGrabber is the first child of the column below.
         sheetState = sheetState,
         shape = SheetShape,
         containerColor = cs.surfaceContainerLowest,
         contentColor = cs.onSurface,
         scrimColor = x.scrim,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = null,
     ) {
         CompositionLocalProvider(LocalDismissGuard provides guard) {
             Column(
@@ -661,9 +672,11 @@ fun AipbBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -
                             ),
                         )
                     }
+                    .sheetRim(x.rimLight, x.glassEdge, x.hairline)
                     .navigationBarsPadding()
                     .imePadding(),
             ) {
+                SheetGrabber(onClose = requestClose)
                 content()
             }
         }
@@ -681,5 +694,60 @@ fun AipbBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -
             },
             onDismiss = { confirming = null },
         )
+    }
+}
+
+/** Height of the strip that holds the handle. The pill is 4dp tall; Material's own strip was 48dp. */
+private val GrabberZone = 32.dp
+
+/**
+ * The pill that says "this sheet can be dragged". The whole sheet is draggable anyway, so this is only the sign, plus the
+ * "dismiss" action Material's handle offered to screen readers (it goes through [AipbBottomSheet]'s guard via [onClose]).
+ * Same colour and size as Material's, so the look is unchanged; only the band around it is gone.
+ */
+@Composable
+private fun SheetGrabber(onClose: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(GrabberZone)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Drag handle"
+                dismiss("Close") {
+                    onClose()
+                    true
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(width = 32.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant),
+        )
+    }
+}
+
+/**
+ * The sheet's 1dp rim: brightest along the top edge, fading down the sides. Drawn from INSIDE the sheet because a `border`
+ * on the sheet's own modifier lands on an un-moved copy (see [AipbBottomSheet]). The outline is made taller than the
+ * column and the sheet's shape clips the excess, so the rim has a top and two sides but no line along the bottom of the
+ * content (the column ends above the navigation-bar padding that Material adds around it).
+ */
+private fun Modifier.sheetRim(top: Color, middle: Color, bottom: Color): Modifier = drawWithCache {
+    val width = 1.dp.toPx()
+    val overshoot = 96.dp.toPx()
+    // A stroke is centred on its path: pull the path in by half the width so the whole 1dp stays inside the sheet.
+    val outline = SheetShape.createOutline(
+        Size(size.width - width, size.height + overshoot - width),
+        layoutDirection,
+        this,
+    )
+    val brush = Brush.verticalGradient(0f to top, 0.12f to middle, 1f to bottom, startY = 0f, endY = size.height)
+    onDrawBehind {
+        translate(left = width / 2f, top = width / 2f) {
+            drawOutline(outline, brush = brush, style = Stroke(width = width))
+        }
     }
 }

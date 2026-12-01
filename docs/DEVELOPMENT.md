@@ -72,8 +72,9 @@ Unit tests of the ViewModels are in `app/src/test` (they need the `kotlinx-corou
 | **File repositories write only on change** | Every `File*Repository` compares what it would write with what is on disk and skips the write when nothing changed; first-run defaults are written once. Start-up reads and parsing run off the main thread (`AppContainer` warm-up). Tests count writes with counting repositories (`WriteOnChangeTest`). |
 | **Full-screen bitmaps live only as long as the Snip flow** | The captured screenshot is handed over once (`OneShotHandoff`), recycled when the flow ends or is cancelled, and never kept in a ViewModel field that outlives the screen. |
 | **Snip crops are downscaled before encoding** | `SnipImageSizing` (in `:core`, tested) caps the long edge at 1568 px and stops at a PNG budget; `SnipImageEncoder` picks PNG or JPEG. Constants, measurements and caveats: [SNIP_IMAGE_PIPELINE.md](SNIP_IMAGE_PIPELINE.md). The label under the preview states what is really sent. |
+| **Paint on a sheet from inside its column** | `AipbBottomSheet` draws the aurora, the rim and the grab handle in the column it hands to the content. Never pass a `modifier` (border, background) to `ModalBottomSheet`: Material applies it before it moves the sheet into place, so it lands on an un-moved copy at the top of the screen (that was the faint line across the screen). Material's own handle is a separate 48 dp strip outside the content and would break the aurora (that was the thick band), hence `dragHandle = null` and `SheetGrabber`. |
 | **Closing a sheet by accident is made hard** | `SheetDismissPolicy` (`:core`) decides when closing needs a confirmation (a running request, unsent typing); `DismissGuard` / `AipbBottomSheet` apply it to swipe, scrim tap and back. The explicit close button is deliberate and not guarded. |
-| **Profile picker in the Text Edit sheet** | `ProfilePicker` (`:core`) lists profiles for the dropdown; the choice applies to this sheet only (`sessionProfile` in `AiEngine`) and is recorded on a saved chat. Snip has no picker yet. |
+| **Profile picker in the Text Edit and Snip sheets** | `ProfilePicker` (`:core`) lists profiles for the dropdown; the choice applies to that sheet only (`sessionProfile` in `AiEngine`) and is recorded on a saved chat. Both `TextEditViewModel` and `SnipViewModel` hold the choice and pass it to every request (Retry included); the chat that continues a result gets it through `ChatViewModel.initialProfileOverride` / `setProfileOverride`. The chip is locked while a request runs. |
 | **Streaming through the same engine** | `AiEngine.runAction` / `chat` take an optional `onPartial`. Without it nothing changes. Details and provider formats: [STREAMING.md](STREAMING.md). |
 | **Error texts explain, details stay** | `FailureMessages.describe` turns a `Failure` into plain words (bad key, rate limit, quota, no network, timeout, overloaded...); the provider's own text is shown below as a detail. `NetworkException.problem` reads the exception class names, so `:core` needs no Android types. |
 | **Markdown without a library** | `MarkdownLite` (`:core`) parses what models write (paragraphs, headings, lists, quotes, fenced code, bold/italic/code/links; tables as monospace rows). `MarkdownText` draws it. Used where an answer is only read (Snip result and chat), not in Text Edit, where *Replace* inserts the text into another app. Links are http(s)/mailto only; text over 20,000 characters is not parsed. |
@@ -113,7 +114,7 @@ To verify the codebase:
 # 1. Run all core JVM unit tests (441 tests)
 ./gradlew :core:test
 
-# 1b. ViewModel unit tests (Text Edit and Chat; 12 tests)
+# 1b. ViewModel unit tests (Text Edit and Chat; 14 tests)
 ./gradlew :app:testDebugUnitTest
 
 # 2. Build debug and release APKs

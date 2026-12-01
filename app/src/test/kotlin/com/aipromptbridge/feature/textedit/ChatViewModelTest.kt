@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import com.aipromptbridge.core.session.ChatSeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,6 +20,40 @@ class ChatViewModelTest {
 
     private fun ChatViewModel.roles() = messages.value.map { it.role }
     private fun ChatViewModel.texts() = messages.value.map { it.text }
+
+    @Test
+    fun aChatCreatedWithAProfileChoiceUsesItFromTheFirstMessageAndSavesItOnTheSession() {
+        val rig = Rig(completeAnswer("ok"), withSecondProfile = true)
+        val vm = ChatViewModel(rig.engine, rig.catalog, rig.sessions, "selected text", false, initialProfileOverride = "Q")
+
+        vm.send("hi")
+        waitFor("the answer in the transcript") { vm.messages.value.takeIf { it.size == 2 } }
+
+        assertTrue("the request went to the chosen profile's model", rig.transport.requests[0].body.orEmpty().contains("q-model"))
+        val saved = waitFor("the session on disk") { rig.sessions.all().singleOrNull()?.takeIf { it.messages.size == 2 } }
+        assertEquals("Q", saved.profileOverride)
+    }
+
+    @Test
+    fun aSeededChatRecordsTheProfileChoiceWhenItIsCreatedNotOnlyAtTheNextMessage() {
+        // A Snip result continued in chat writes its session at once, before any message is sent.
+        val rig = Rig(completeAnswer("more"), withSecondProfile = true)
+        val vm = ChatViewModel(
+            rig.engine, rig.catalog, rig.sessions, "", true,
+            seed = ChatSeed.forAction("Describe", "What is this?", "A cat."),
+            initialProfileOverride = "Q",
+        )
+
+        val saved = waitFor("the seeded session on disk") { rig.sessions.all().singleOrNull() }
+        assertEquals("Q", saved.profileOverride)
+        assertEquals(2, vm.messages.value.size)
+
+        vm.setProfileOverride(null) // "Default" again: the next request uses the active profile
+        vm.send("and?")
+        waitFor("the follow-up answer") { vm.messages.value.takeIf { it.size == 4 } }
+        assertTrue("Default means the active profile", rig.transport.requests[0].body.orEmpty().contains("\"m\""))
+        assertFalse(rig.transport.requests[0].body.orEmpty().contains("q-model"))
+    }
 
     @Test
     fun aStreamedAnswerBecomesTheAssistantMessageAndIsSaved() {

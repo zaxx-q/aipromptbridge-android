@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Profile picker in the Snip sheet**, the same chip and menu as in Text Edit, shown under the header in both the result and the chat view. The choice applies to that snip only: it is used by every action, by Retry and by the chat that continues a result, it is forgotten when the flow ends, and it is locked while a request is running. A chat that continues a Snip result records the chosen profile on its saved session from the moment it is created (`ChatViewModel` takes an optional `initialProfileOverride`).
+
+### Fixed
+
+- **Faint horizontal line across the screen while a bottom sheet was open.** `Modifier.border` was passed as the `modifier` of `ModalBottomSheet`, and Material applies that modifier *before* it moves the sheet into place, so the border was drawn on an un-moved copy of the sheet's rectangle at the top of the screen. The bottom edge of that copy was the line, at y = the sheet's height (beside the handle for a half-height sheet, elsewhere for others); its rounded top corners showed in the status bar area. The rim is now drawn inside the sheet's own column.
+- **Thick band around the bottom-sheet drag handle** (Snip and Text Edit). Material's handle sat in its own 48 dp strip above the content, outside the aurora, so it read as a thick dark border with a hard edge. The handle is now the first child of the sheet's column (same size and colour, 32 dp strip), the aurora and the rim run unbroken behind it, and screen readers keep a "Close" action on it that goes through the dismiss guard.
+- **History entry: the Favorite star touched the left edge of its pill.** A `CheckBox` draws its button at the very edge of the view and ignores `paddingStart` (padding only moves the label). The room around the star is now part of the button drawable (`history_detail_favorite_button`, with a right-to-left copy).
+
 ## [1.0.0] - 2026-12-1
 
 ### Added

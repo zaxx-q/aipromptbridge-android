@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Right-to-left copy of ../drawable/history_detail_favorite_button.xml: the button moves to the right edge, so the
+     insets swap. Insets are physical (left/right), not start/end. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/history_detail_favorite"
+    android:insetLeft="6dp"
+    android:insetRight="12dp" />
