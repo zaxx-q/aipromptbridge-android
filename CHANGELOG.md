@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Text Edit says why there is no Replace button.** When the app the text was selected in marks it read-only (`EXTRA_PROCESS_TEXT_READONLY`), an edit result and the chat now show a short line saying so, instead of the button just being missing.
 - **History: Copy and Share on a chat send the whole conversation** (You / Assistant, in order), not only the last answer.
 
 ### Fixed

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FindReplace
 import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
@@ -233,6 +234,8 @@ private fun EditMode(
         is EditUiState.Result -> ResultBlock(
             result = state,
             canReplace = state.diff != null && !viewModel.isReadOnly,
+            // An edit result that COULD replace the selection but may not, because the other app said it is read-only.
+            replaceBlockedByApp = state.diff != null && viewModel.isReadOnly,
             onReplace = { onReplace(state.text) },
             onCopy = { onCopy(state.text) },
             onRetry = viewModel::retry,
@@ -266,7 +269,12 @@ fun ChatMode(
     onOpenSetup: () -> Unit,
     onEditActions: () -> Unit,
     /** What sits above the messages. Text Edit shows the selected text; Snip shows the captured image. */
-    header: @Composable () -> Unit = { CollapsibleSelectionPill(viewModel.selectedText) },
+    header: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CollapsibleSelectionPill(viewModel.selectedText)
+            if (viewModel.isReadOnly) ReadOnlyNote()
+        }
+    },
     /**
      * Show answers with their Markdown. On for Snip (answers are only read); off for Text Edit, where "Replace" pastes the
      * text into another app and what is shown must be what is inserted.
@@ -398,6 +406,28 @@ fun ChatMode(
                 composerText = ""
             },
             enabled = !assistantState.isBusy,
+        )
+    }
+}
+
+/**
+ * Why there is no Replace button: Android tells Text Edit when the app the text was selected in cannot take a replacement
+ * (EXTRA_PROCESS_TEXT_READONLY), and then Replace is never offered. Without this line the button just seems to be missing.
+ */
+@Composable
+private fun ReadOnlyNote() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(
+            Icons.Outlined.Info,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            "The app you selected this in marked the text read-only, so it can't be replaced. Copy the result instead.",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -664,6 +694,8 @@ private fun LoadingBlock(onStop: () -> Unit) {
 private fun ResultBlock(
     result: EditUiState.Result,
     canReplace: Boolean,
+    /** Tell the person why there is no Replace button (the app the text came from marked it read-only). */
+    replaceBlockedByApp: Boolean,
     onReplace: () -> Unit,
     onCopy: () -> Unit,
     onRetry: () -> Unit,
@@ -699,6 +731,7 @@ private fun ResultBlock(
                 SecondaryButton("Retry", onClick = onRetry, icon = AipbIcons.Retry, modifier = Modifier.weight(1f), accent = AipbAccent.Amber)
             }
         } else {
+            if (replaceBlockedByApp) ReadOnlyNote()
             PrimaryButton("Copy", onClick = onCopy, modifier = Modifier.fillMaxWidth(), iconId = null)
             SecondaryButton("Retry", onClick = onRetry, icon = AipbIcons.Retry, modifier = Modifier.fillMaxWidth(), accent = AipbAccent.Amber)
         }
