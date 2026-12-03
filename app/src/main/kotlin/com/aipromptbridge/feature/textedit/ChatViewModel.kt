@@ -13,6 +13,7 @@ import com.aipromptbridge.core.prompt.SettingKeys
 import com.aipromptbridge.core.provider.FailureKind
 import com.aipromptbridge.core.provider.FailureMessages
 import com.aipromptbridge.core.provider.GenerateResult
+import com.aipromptbridge.core.session.ChatContext
 import com.aipromptbridge.core.session.ChatHistory
 import com.aipromptbridge.core.session.ChatSeed
 import com.aipromptbridge.core.session.ChatSession
@@ -49,6 +50,10 @@ val ChatAssistantState.isBusy: Boolean get() = this is ChatAssistantState.Genera
  * What the model sees is built by [ChatHistory]: stored text messages, with the first user message replaced by the
  * context-carrying version ([firstModelText]) on EVERY request, plus the optional [image] on that same message.
  * Sessions on disk stay text-only; the image lives in memory for as long as this ViewModel does.
+ *
+ * A saved chat can be carried on later ([resumed], used by History's "Continue chat"): the messages come from the stored
+ * session, the model-facing first message from its saved [ChatContext], and new turns are written to the SAME session. A
+ * resumed Snip chat has no image, because the screenshot is never stored.
  */
 class ChatViewModel(
     private val engine: AiEngine,
@@ -71,9 +76,11 @@ class ChatViewModel(
      * immediately, so the choice has to be known by then, not only once [setProfileOverride] is called after composition.
      */
     initialProfileOverride: String? = null,
+    /** A saved conversation to carry on. Its messages are shown at once and new turns are saved to it, not to a new session. */
+    resume: ChatSession? = null,
 ) : ViewModel() {
 
-    private val _messages = MutableStateFlow<List<StoredMessage>>(emptyList())
+    private val _messages = MutableStateFlow(resume?.messages.orEmpty())
     val messages: StateFlow<List<StoredMessage>> = _messages.asStateFlow()
 
     private val _assistantState = MutableStateFlow<ChatAssistantState>(ChatAssistantState.Idle)
@@ -82,7 +89,7 @@ class ChatViewModel(
     private val _bar = MutableStateFlow<List<PromptAction>>(emptyList())
     val bar: StateFlow<List<PromptAction>> = _bar.asStateFlow()
 
-    @Volatile private var activeSession: ChatSession? = null
+    @Volatile private var activeSession: ChatSession? = resume
     @Volatile private var systemInstruction: String = ""
     private var job: Job? = null
 
@@ -93,14 +100,17 @@ class ChatViewModel(
      * The profile picked for this popup (Text Edit's picker), or null for "Default". Used by every request from now on and
      * recorded on the saved session with its next write. Changing it never writes by itself.
      */
-    @Volatile private var profileOverride: String? = initialProfileOverride
+    @Volatile private var profileOverride: String? = resume?.profileOverride ?: initialProfileOverride
 
     fun setProfileOverride(name: String?) {
         profileOverride = name
     }
 
-    /** What the model is told the first user message was. Null until the first message of a text chat is sent. */
-    private var firstModelText: String? = seed?.modelUserText
+    /**
+     * What the model is told the first user message was. Null until the first message of a text chat is sent, and for a
+     * resumed chat that was saved before its context was (the model then sees the first message as it is stored).
+     */
+    private var firstModelText: String? = resume?.context?.firstUserText ?: seed?.modelUserText
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -125,13 +135,16 @@ class ChatViewModel(
     @Synchronized
     private fun ensureSession(): ChatSession {
         activeSession?.let { return it }
-        val session = sessions.create(
+        val created = sessions.create(
             origin = origin,
             title = title,
             profileOverride = profileOverride,
             now = System.currentTimeMillis(),
             messages = seed?.toStoredMessages().orEmpty(),
         )
+        // A seeded chat is complete as created and may never be written again, so its context goes in now. A text chat
+        // is written by [commit] right after this (with the context), so it needs no second write here.
+        val session = if (seed != null) stamped(created).also { if (it != created) sessions.save(it) } else created
         if (seed != null) _messages.value = session.messages
         activeSession = session
         return session
@@ -142,8 +155,8 @@ class ChatViewModel(
         if (trimmed.isBlank() || _assistantState.value.isBusy) return
 
         // The first message of a text chat carries the task marker and the selected text for the model; the chat
-        // itself only shows what the user typed. (A seeded chat already has its first message.)
-        if (firstModelText == null) {
+        // itself only shows what the user typed. (A seeded or resumed chat already has its first message.)
+        if (firstModelText == null && _messages.value.none { it.role == USER_ROLE }) {
             firstModelText = "${ContextMarker.forAction(initialActionLabel)}\n\n$selectedText\n\n$trimmed"
         }
 
@@ -226,15 +239,59 @@ class ChatViewModel(
         }
     }
 
+    /**
+     * [session] with what this chat knows about itself written onto it: the profile the latest request used, and the
+     * context a later "Continue chat" needs. Stamping at the one place that writes (not in each caller) also keeps a write
+     * derived from an older copy of the session from undoing either. A session with no context to give keeps its own.
+     */
+    private fun stamped(session: ChatSession): ChatSession {
+        val context = firstModelText?.let { ChatContext(firstUserText = it, selectedText = selectedText) } ?: session.context
+        return if (session.profileOverride == profileOverride && session.context == context) {
+            session
+        } else {
+            session.copy(profileOverride = profileOverride, context = context)
+        }
+    }
+
     /** Publishes [session] to the UI immediately, then persists it off the main thread. */
     private suspend fun commit(session: ChatSession) {
-        // The profile can change between turns, so every write records the one the latest request used. Stamping here (not
-        // in the callers) also keeps a write that was derived from an older copy of the session from undoing the change.
-        val stamped = if (session.profileOverride == profileOverride) session else session.copy(profileOverride = profileOverride)
-        activeSession = stamped
-        _messages.value = stamped.messages
-        withContext(Dispatchers.IO) { sessions.save(stamped) }
+        val toSave = stamped(session)
+        activeSession = toSave
+        _messages.value = toSave.messages
+        withContext(Dispatchers.IO) { sessions.save(toSave) }
     }
+
+    companion object {
+        private const val USER_ROLE = "user"
+
+        /**
+         * The chat of a saved [session], carried on. It is read-only (the text it was about was selected in an app that is
+         * no longer there, so there is nothing to Replace), offers the quick actions of the tool it started from, and keeps
+         * the profile it was using.
+         */
+        fun resumed(engine: AiEngine, catalog: PromptCatalog, sessions: SessionRepository, session: ChatSession): ChatViewModel =
+            ChatViewModel(
+                engine = engine,
+                catalog = catalog,
+                sessions = sessions,
+                selectedText = session.context?.selectedText.orEmpty(),
+                isReadOnly = true,
+                origin = session.origin,
+                title = session.title,
+                barTool = session.tool ?: ToolId.TEXT_EDIT,
+                resume = session,
+            )
+    }
+}
+
+/** Creates the [ChatViewModel] of a saved session ([ChatViewModel.resumed]). */
+class ResumedChatViewModelFactory(
+    private val container: AppContainer,
+    private val session: ChatSession,
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        ChatViewModel.resumed(container.engine, container.promptCatalog, container.sessions, session) as T
 }
 
 class ChatViewModelFactory(

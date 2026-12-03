@@ -21,7 +21,8 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
   prompt/    PromptAction/Group/Modifier/Config, PromptComposer,feature/common/    ErrorPanel, clipboard/share helpers
              PromptMerge, PromptCatalog, DefaultPrompts(+Data)  designsystem/ also DismissGuard (guarded bottom sheet)
                                                                 nav/         Screen, Destination, NavViewModel
-  session/   ChatSession, SessionRepository                     feature/history/ History list (Compose), detail ViewModel + Parcelable
+  session/   ChatSession (+ChatContext), ChatTranscript,        feature/history/ History list (Compose), detail ViewModel + Parcelable,
+             SessionRepository                                               ChatResumeActivity ("Continue chat" sheet)
   history/   HistoryItem (sealed), HistoryService/Organizer/    feature/history/xml/ the ONE XML screen (see section 6)
              Recorder/Repository, retention caps                tools/       AiTool + ToolRegistry
   diff/      WordDiff (LCS word diff for the result view)
@@ -102,6 +103,7 @@ Unit tests of the ViewModels are in `app/src/test` (they need the `kotlinx-corou
 - **Caps.** `HistoryPolicy` (200 entries, 10,000 characters per text) is applied inside `HistoryRepository.add` in one atomic step. Favorites are spared first, the entry just added is never evicted by its own insertion, and "newest" means highest id (not timestamp), so a device clock that jumps back cannot drop fresh entries. Chats are not capped by History: they belong to the chat feature.
 - **Grouping.** `HistoryOrganizer.groupByDay(items, now, zone)` is a pure function; `HistoryService` supplies `now` from an injected `Clock` and the zone from an injected function, so tests pin both.
 - **Change notification.** `HistoryService.changes` is a `StateFlow<Long>` revision counter. The list and detail ViewModels re-read when it ticks, so a favorite toggled on one screen appears on the other.
+- **Whole conversation, and continuing it.** A chat session stores every message (`ChatViewModel.commit` writes the whole session each turn). `ChatItem.input` / `output` are only the first question and the last answer, for the list; the detail screen uses `ChatItem.messages`, and Copy / Share use `ChatItem.transcript`. "Continue chat" starts `ChatResumeActivity` (not exported) with the session id. `ChatResumeViewModel` reads the session off the main thread and owns the sheet's profile chip; `ChatViewModel.resumed(...)` builds the chat from it: messages shown at once, new turns saved to the SAME session. The model must see the first message the way the original chat did, which the chat's visible messages do not contain (task marker, selected text), so `ChatSession.context` (`ChatContext`) stores it; `ChatViewModel` stamps it, like the profile, in the one place that writes (`stamped`). A session saved before `context` existed has none: it is continued with the first message as stored, and `send` must not mistake the next message for the first one (guarded by "no user message yet", tested). The Snip screenshot is never stored, so a resumed Snip chat is text only. When the sheet closes, `HistoryDetailViewModel.onChatClosed()` calls `HistoryService.refresh()`: the chat saves to the session store without ticking `changes`, so the entry and the list would otherwise stay stale.
 - **Clear.** `HistoryService.clear()` removes records, favorites **and saved chat sessions** (the list shows chats, so clearing must remove them too). Turning the switch off does not delete anything and does not stop chats from being saved by the chat feature.
 
 ---
@@ -111,10 +113,10 @@ Unit tests of the ViewModels are in `app/src/test` (they need the `kotlinx-corou
 To verify the codebase:
 
 ```bash
-# 1. Run all core JVM unit tests (441 tests)
+# 1. Run all core JVM unit tests (447 tests)
 ./gradlew :core:test
 
-# 1b. ViewModel unit tests (Text Edit and Chat; 14 tests)
+# 1b. ViewModel unit tests (Text Edit, Chat incl. continuing a saved chat, Chat resume, History detail; 33 tests)
 ./gradlew :app:testDebugUnitTest
 
 # 2. Build debug and release APKs
@@ -169,23 +171,23 @@ Done and therefore removed from this list: interactive selection handles, downsc
 
 The History detail screen (`HistoryDetailActivity`) is the **only** XML screen. It exists to satisfy a course checklist (XML views, View Binding, Intent + Parcelable between Activities); the rest of the app is Compose. It was built so that removing it is a short, mechanical job.
 
-**Why it is easy to remove.** The Activity only inflates the layout, attaches listeners and draws `HistoryDetailUiState`. All state and logic is in `HistoryDetailViewModel` (`StateFlow<HistoryDetailUiState>` + `effects` + event functions `onFavoriteChanged`, `onCopyClicked`, `onShareClicked`, `onDeleteClicked/Confirmed/Dismissed`).
+**Why it is easy to remove.** The Activity only inflates the layout, attaches listeners and draws `HistoryDetailUiState`. All state and logic is in `HistoryDetailViewModel` (`StateFlow<HistoryDetailUiState>` + `effects` + event functions `onFavoriteChanged`, `onCopyClicked`, `onShareClicked`, `onContinueChatClicked`, `onChatClosed`, `onDeleteClicked/Confirmed/Dismissed`). A chat's messages are drawn by inflating `history_detail_message.xml` once per message into `history_detail_messages`.
 
 **Delete (everything XML-related):**
 
 - [ ] The package `app/src/main/kotlin/com/aipromptbridge/feature/history/xml/` (only `HistoryDetailActivity.kt`).
-- [ ] `app/src/main/res/layout/history_detail_activity.xml`.
+- [ ] `app/src/main/res/layout/history_detail_activity.xml` and `history_detail_message.xml`.
 - [ ] `app/src/main/res/drawable/history_detail_*.xml` (icons, panel, button backgrounds, favorite selector).
 - [ ] `app/src/main/res/values/history_detail_{attrs,colors,strings,styles,themes}.xml` and `values-night/history_detail_themes.xml`.
 - [ ] The `HistoryDetailActivity` `<activity>` block in `AndroidManifest.xml`.
 - [ ] `viewBinding = true` (and its comment) in `app/build.gradle.kts`.
 
-**Keep (still valid after the migration):** `HistoryDetailArgs` (Parcelable), `HistoryDetailViewModel` with its factory, state and effects, `HistoryLabels.kt`, and everything in `:core`. If the new detail screen is not an Activity of its own (for example a state inside `HistoryActivity`), `HistoryDetailArgs` and the Parcelize plugin in `build.gradle.kts` / `libs.versions.toml` may go too.
+**Keep (still valid after the migration):** `HistoryDetailArgs` (Parcelable), `HistoryDetailViewModel` with its factory, state and effects, `HistoryLabels.kt`, `ChatResumeActivity` / `ChatResumeSheet` / `ChatResumeViewModel` (Compose already), and everything in `:core`. If the new detail screen is not an Activity of its own (for example a state inside `HistoryActivity`), `HistoryDetailArgs` and the Parcelize plugin in `build.gradle.kts` / `libs.versions.toml` may go too.
 
 **Write:**
 
 - [ ] `feature/history/HistoryDetailScreen.kt`: a stateless `HistoryDetailContent(state: HistoryDetailUiState, onBack, onFavoriteChanged, onCopy, onShare, onDelete, onDeleteConfirmed, onDeleteDismissed)` built from the design system (`AipbTopBar`, `SectionHeader`, `Panel`, `PrimaryButton`, `SecondaryButton`, `ConfirmDialog`, `AipbIcons.Star` / `StarFilled`). Show `ConfirmDialog` while `state.confirmingDelete` is true.
-- [ ] A Compose `HistoryDetailActivity` (same name, in `feature/history/`): `by viewModels { HistoryDetailViewModelFactory(container, HistoryDetailArgs.from(intent)!!) }`, `setContent { AipbAppTheme(container.settingsStore) { ... } }` (this replaces the explicit Light/Dark theme switch the XML Activity does), and a `LaunchedEffect` collecting `viewModel.effects` with the same mapping the XML Activity has in `perform()`: `Copy` -> `copyToClipboard`, `Share` -> `shareText`, `Close` -> `finish()`, `Gone` -> toast + `finish()`.
+- [ ] A Compose `HistoryDetailActivity` (same name, in `feature/history/`): `by viewModels { HistoryDetailViewModelFactory(container, HistoryDetailArgs.from(intent)!!) }`, `setContent { AipbAppTheme(container.settingsStore) { ... } }` (this replaces the explicit Light/Dark theme switch the XML Activity does), and a `LaunchedEffect` collecting `viewModel.effects` with the same mapping the XML Activity has in `perform()`: `Copy` -> `copyToClipboard`, `Share` -> `shareText`, `OpenChat` -> launch `ChatResumeActivity.intent(this, sessionId)` with `registerForActivityResult(StartActivityForResult())` and call `viewModel.onChatClosed()` in its callback, `Close` -> `finish()`, `Gone` -> toast + `finish()`. `HistoryDetailContent` also lists `state.messages` (a chat) instead of input / output, and shows a Continue chat button when `state.canContinueChat`.
 - [ ] A manifest entry for it (no theme override needed: the application theme applies).
 - [ ] In `HistoryActivity.openDetail()` change the import from `...history.xml.HistoryDetailActivity` to the new class. It is the only line in the list that knows the detail screen is XML.
 - [ ] Update `docs/PEMETAAN_MATERI.md` (items 5, 6 and 10 no longer have an XML screen) and the CHANGELOG.

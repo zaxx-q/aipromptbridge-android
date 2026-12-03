@@ -3,7 +3,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-blue.svg)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Platform-Android%2011%2B%20(API%2030%2B)-green.svg)](https://android.com)
 [![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20%2F%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
-[![Tests](https://img.shields.io/badge/%3Acore%20tests-441-success.svg)](docs/DEVELOPMENT.md#4-verification-checklist)
+[![Tests](https://img.shields.io/badge/%3Acore%20tests-447-success.svg)](docs/DEVELOPMENT.md#4-verification-checklist)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
 An Android port of the desktop app [AIPromptBridge](https://github.com/zaxx-q/AIPromptBridge). It brings AI text editing and screen snipping into any mobile app using Android's native text selection menu (`ACTION_PROCESS_TEXT`) and a Quick Settings tile.

@@ -111,132 +111,204 @@
                 android:paddingEnd="20dp"
                 android:text="@string/history_detail_favorite" />
 
-            <!-- Section label: signal dot, label, fading hairline -->
+            <!-- A result: its input and its output. Hidden for a chat, which shows the conversation below instead. -->
             <LinearLayout
+                android:id="@+id/history_detail_single_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
-                <View
-                    android:layout_width="6dp"
-                    android:layout_height="6dp"
-                    android:background="@drawable/history_detail_dot_violet"
-                    android:importantForAccessibility="no" />
+                <!-- Section label: signal dot, label, fading hairline -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:background="@drawable/history_detail_dot_violet"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        style="@style/HistoryDetailLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:accessibilityHeading="true"
+                        android:text="@string/history_detail_input_label" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/history_detail_rule"
+                        android:importantForAccessibility="no" />
+                </LinearLayout>
 
                 <TextView
-                    style="@style/HistoryDetailLabel"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/history_detail_input"
+                    style="@style/HistoryDetailBody"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:accessibilityHeading="true"
-                    android:text="@string/history_detail_input_label" />
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/history_detail_panel"
+                    android:padding="16dp"
+                    android:textIsSelectable="true" />
 
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/history_detail_rule"
-                    android:importantForAccessibility="no" />
-            </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/history_detail_input"
-                style="@style/HistoryDetailBody"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/history_detail_panel"
-                android:padding="16dp"
-                android:textIsSelectable="true" />
+                    <View
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:background="@drawable/history_detail_dot_mint"
+                        android:importantForAccessibility="no" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                    <TextView
+                        style="@style/HistoryDetailLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:accessibilityHeading="true"
+                        android:text="@string/history_detail_output_label" />
 
-                <View
-                    android:layout_width="6dp"
-                    android:layout_height="6dp"
-                    android:background="@drawable/history_detail_dot_mint"
-                    android:importantForAccessibility="no" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/history_detail_rule"
+                        android:importantForAccessibility="no" />
+                </LinearLayout>
 
                 <TextView
-                    style="@style/HistoryDetailLabel"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/history_detail_output"
+                    style="@style/HistoryDetailBody"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:accessibilityHeading="true"
-                    android:text="@string/history_detail_output_label" />
-
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/history_detail_rule"
-                    android:importantForAccessibility="no" />
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/history_detail_panel"
+                    android:padding="16dp"
+                    android:textIsSelectable="true" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/history_detail_output"
-                style="@style/HistoryDetailBody"
+            <!-- A chat: every message, oldest first. The Activity fills history_detail_messages from history_detail_message.xml. -->
+            <LinearLayout
+                android:id="@+id/history_detail_chat_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/history_detail_panel"
-                android:padding="16dp"
-                android:textIsSelectable="true" />
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:background="@drawable/history_detail_dot_violet"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        style="@style/HistoryDetailLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:accessibilityHeading="true"
+                        android:text="@string/history_detail_conversation_label" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/history_detail_rule"
+                        android:importantForAccessibility="no" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/history_detail_messages"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
-    <!-- Actions -->
+    <!-- Actions: Continue chat (chats only) above the three buttons that every entry has. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:padding="16dp">
 
         <Button
-            android:id="@+id/history_detail_copy"
+            android:id="@+id/history_detail_continue_chat"
             style="@style/HistoryDetailButtonText"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginBottom="8dp"
             android:background="@drawable/history_detail_button_filled"
             android:minHeight="52dp"
             android:stateListAnimator="@null"
-            android:text="@string/history_detail_copy"
-            android:textColor="@color/history_detail_on_brand" />
+            android:text="@string/history_detail_continue_chat"
+            android:textColor="@color/history_detail_on_brand"
+            android:visibility="gone" />
 
-        <Button
-            android:id="@+id/history_detail_share"
-            style="@style/HistoryDetailButtonText"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:background="@drawable/history_detail_button_tonal"
-            android:minHeight="52dp"
-            android:stateListAnimator="@null"
-            android:text="@string/history_detail_share"
-            android:textColor="?attr/historyDetailOnSurface" />
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/history_detail_delete"
-            style="@style/HistoryDetailButtonText"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:background="@drawable/history_detail_button_danger"
-            android:minHeight="52dp"
-            android:stateListAnimator="@null"
-            android:text="@string/history_detail_delete"
-            android:textColor="?attr/historyDetailError" />
+            <Button
+                android:id="@+id/history_detail_copy"
+                style="@style/HistoryDetailButtonText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/history_detail_button_filled"
+                android:minHeight="52dp"
+                android:stateListAnimator="@null"
+                android:text="@string/history_detail_copy"
+                android:textColor="@color/history_detail_on_brand" />
+
+            <Button
+                android:id="@+id/history_detail_share"
+                style="@style/HistoryDetailButtonText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/history_detail_button_tonal"
+                android:minHeight="52dp"
+                android:stateListAnimator="@null"
+                android:text="@string/history_detail_share"
+                android:textColor="?attr/historyDetailOnSurface" />
+
+            <Button
+                android:id="@+id/history_detail_delete"
+                style="@style/HistoryDetailButtonText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/history_detail_button_danger"
+                android:minHeight="52dp"
+                android:stateListAnimator="@null"
+                android:text="@string/history_detail_delete"
+                android:textColor="?attr/historyDetailError" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

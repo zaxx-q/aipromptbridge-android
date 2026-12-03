@@ -9,8 +9,8 @@
 
 | Task | Command | Notes |
 |------|---------|-------|
-| Core unit tests | `./gradlew :core:test` | 441 tests, pure JVM — run after any `:core` change |
-| ViewModel unit tests | `./gradlew :app:testDebugUnitTest` | 14 tests (Text Edit, Chat); `SnipViewModel` holds `Bitmap`s and has none (its profile override is covered through `:core` tests and `ChatViewModelTest`) |
+| Core unit tests | `./gradlew :core:test` | 447 tests, pure JVM — run after any `:core` change |
+| ViewModel unit tests | `./gradlew :app:testDebugUnitTest` | 33 tests (Text Edit, Chat incl. continuing a saved chat, Chat resume, History detail); `SnipViewModel` holds `Bitmap`s and has none (its profile override is covered through `:core` tests and `ChatViewModelTest`) |
 | Build debug APK | `./gradlew :app:assembleDebug` | Requires Android SDK, `compileSdk = 37` |
 | Build release APK | `./gradlew :app:assembleRelease` | Signs with `keystore.properties` / env vars / debug fallback |
 | Full clean build | `./gradlew clean :core:test :app:assembleDebug` | |
@@ -40,7 +40,7 @@ app/   Android module: Compose UI + OS integration
   feature/snip/      QS tile → capture → crop (resize handles) → action sheet
   feature/common/    ErrorPanel, StreamingBlock, MarkdownText, clipboard/share
   feature/settings/  Settings, Profiles, Keys screens
-  feature/history/   History list (Compose), detail ViewModel + Parcelable
+  feature/history/   History list (Compose), detail ViewModel + Parcelable, "Continue chat" (ChatResumeActivity, not exported)
   feature/history/xml/  the ONE XML screen (disposable, see docs/DEVELOPMENT.md section 6)
   feature/prompteditor/  Actions, ActionEdit, Modifiers
   nav/             Screen destinations, NavViewModel

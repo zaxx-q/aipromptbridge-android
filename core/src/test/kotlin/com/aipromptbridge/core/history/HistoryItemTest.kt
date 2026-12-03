@@ -127,6 +127,29 @@ class HistoryItemTest {
     }
 
     @Test
+    fun aChatExposesEveryMessageNotOnlyTheFirstQuestionAndTheLastAnswer() {
+        val item = ChatItem.from(
+            session(7, messages = listOf("user" to "q1", "assistant" to "a1", "user" to "q2", "assistant" to "a2", "user" to "q3", "assistant" to "a3")),
+        )!!
+
+        // input / output stay what the list shows ...
+        assertEquals("q1", item.input)
+        assertEquals("a3", item.output)
+        // ... while the whole conversation is available, in order, for the screen that opens the chat
+        assertEquals(listOf("q1", "a1", "q2", "a2", "q3", "a3"), item.messages.map { it.text })
+        assertEquals(listOf("user", "assistant", "user", "assistant", "user", "assistant"), item.messages.map { it.role })
+        assertEquals(7L, item.sessionId)
+        assertEquals("chat:7", item.id)
+    }
+
+    @Test
+    fun aChatTranscriptHoldsTheWholeConversationInOrder() {
+        val item = ChatItem.from(session(1, messages = listOf("user" to "q1", "assistant" to "a1", "user" to "q2", "assistant" to "a2")))!!
+
+        assertEquals("You:\nq1\n\nAssistant:\na1\n\nYou:\nq2\n\nAssistant:\na2", item.transcript)
+    }
+
+    @Test
     fun aChatWithoutATitleStillGetsOne() {
         assertEquals("Chat", ChatItem.from(session(1, title = " "))!!.title)
     }

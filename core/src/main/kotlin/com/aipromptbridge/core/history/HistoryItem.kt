@@ -2,6 +2,7 @@ package com.aipromptbridge.core.history
 
 import com.aipromptbridge.core.model.Role
 import com.aipromptbridge.core.session.ChatSession
+import com.aipromptbridge.core.session.ChatTranscript
 import com.aipromptbridge.core.session.StoredMessage
 import com.aipromptbridge.core.tool.ToolId
 
@@ -126,8 +127,20 @@ data class ChatItem(
 
     val messageCount: Int get() = session.messages.size
 
+    /** The id of the saved session behind this entry: what reopens the chat. */
+    val sessionId: Long get() = session.id
+
+    /**
+     * Every message, oldest first. [input] and [output] are only the first question and the last answer; a screen that shows
+     * the chat shows this.
+     */
+    val messages: List<StoredMessage> get() = session.messages
+
+    /** The whole conversation as text, for Copy and Share. */
+    val transcript: String get() = ChatTranscript.format(session.messages)
+
     /** The tool the chat was started from ("textedit:chat" -> Text Edit), or null for an origin this build does not know. */
-    val tool: ToolId? get() = ToolId.entries.firstOrNull { session.origin.startsWith("${it.originPrefix}:") }
+    val tool: ToolId? get() = session.tool
 
     override fun withFavorite(favorite: Boolean): ChatItem = copy(isFavorite = favorite)
 

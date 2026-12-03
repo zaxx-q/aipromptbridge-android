@@ -5,6 +5,10 @@
     <string name="history_detail_favorite">Favorite</string>
     <string name="history_detail_input_label">Input</string>
     <string name="history_detail_output_label">Output</string>
+    <string name="history_detail_conversation_label">Conversation</string>
+    <string name="history_detail_role_you">You</string>
+    <string name="history_detail_role_assistant">Assistant</string>
+    <string name="history_detail_continue_chat">Continue chat</string>
     <string name="history_detail_copy">Copy</string>
     <string name="history_detail_share">Share</string>
     <string name="history_detail_delete">Delete</string>

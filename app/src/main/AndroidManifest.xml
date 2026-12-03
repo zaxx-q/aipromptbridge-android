@@ -64,6 +64,18 @@
             android:exported="false"
             android:theme="@style/Theme.Aipb.HistoryDetail" />
 
+        <!--
+          History's "Continue chat": a saved chat in the chat bottom sheet over the History screen (Compose, translucent).
+          NOT exported: it opens a saved chat by number, so only this app may start it. singleTop: a double tap on
+          "Continue chat" must not stack two sheets on the same chat.
+        -->
+        <activity
+            android:name=".feature.history.ChatResumeActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Aipb.Translucent"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".feature.snip.ScreenCaptureService"
             android:exported="false"

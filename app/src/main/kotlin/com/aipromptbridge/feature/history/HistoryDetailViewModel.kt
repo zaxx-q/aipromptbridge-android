@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.aipromptbridge.AppContainer
+import com.aipromptbridge.core.history.ChatItem
 import com.aipromptbridge.core.history.HistoryFormat
 import com.aipromptbridge.core.history.HistoryItem
 import com.aipromptbridge.core.history.HistoryKind
@@ -27,6 +28,9 @@ import kotlinx.coroutines.withContext
  * [HistoryDetailViewModel.effects] and calls the same event functions, and nothing in this file changes.
  */
 
+/** One message of a saved chat, as the screen draws it. */
+data class HistoryDetailMessage(val fromUser: Boolean, val text: String)
+
 /** What the screen shows. [kind] and [title] are known at once (they come from the Intent); the rest after the load. */
 data class HistoryDetailUiState(
     val kind: HistoryKind,
@@ -39,15 +43,27 @@ data class HistoryDetailUiState(
     val dateText: String = "",
     val input: String = "",
     val output: String = "",
+    /** A chat's WHOLE conversation, oldest first (the screen shows this instead of [input] / [output]). Empty for other kinds. */
+    val messages: List<HistoryDetailMessage> = emptyList(),
+    /** What Copy and Share send: the result, or for a chat the whole conversation. */
+    val copyText: String = "",
+    /** The saved session behind a chat entry: what "Continue chat" reopens. Null for other kinds. */
+    val chatSessionId: Long? = null,
     val isFavorite: Boolean = false,
     /** True while the "Delete this entry?" confirmation is open; it lives here so it survives a rotation. */
     val confirmingDelete: Boolean = false,
-)
+) {
+    /** Whether the entry is a chat that can be reopened. */
+    val canContinueChat: Boolean get() = chatSessionId != null
+}
 
 /** One-shot things the screen must do exactly once (unlike state, which it just draws). */
 sealed interface HistoryDetailEffect {
     data class Copy(val text: String) : HistoryDetailEffect
     data class Share(val text: String) : HistoryDetailEffect
+
+    /** "Continue chat": open the saved chat [sessionId] in the chat sheet. */
+    data class OpenChat(val sessionId: Long) : HistoryDetailEffect
 
     /** The entry was deleted: leave the screen. */
     data object Close : HistoryDetailEffect
@@ -98,13 +114,25 @@ class HistoryDetailViewModel(
 
     fun onCopyClicked() {
         val current = mutableState.value
-        if (current.loaded) emit(HistoryDetailEffect.Copy(current.output))
+        if (current.loaded) emit(HistoryDetailEffect.Copy(current.copyText))
     }
 
     fun onShareClicked() {
         val current = mutableState.value
-        if (current.loaded) emit(HistoryDetailEffect.Share(current.output))
+        if (current.loaded) emit(HistoryDetailEffect.Share(current.copyText))
     }
+
+    fun onContinueChatClicked() {
+        val current = mutableState.value
+        val sessionId = current.chatSessionId
+        if (current.loaded && sessionId != null) emit(HistoryDetailEffect.OpenChat(sessionId))
+    }
+
+    /**
+     * Back from the chat sheet. The chat saved its turns to the session store without telling History, so this makes the
+     * entry (and the list behind it) read it again: new messages, new last answer, new place in the list.
+     */
+    fun onChatClosed() = history.refresh()
 
     fun onDeleteClicked() {
         if (mutableState.value.loaded) mutableState.update { it.copy(confirmingDelete = true) }
@@ -125,16 +153,26 @@ class HistoryDetailViewModel(
         viewModelScope.launch { effectChannel.send(effect) }
     }
 
-    private fun show(item: HistoryItem, previous: HistoryDetailUiState) = previous.copy(
-        kind = item.kind,
-        title = item.title,
-        loaded = true,
-        toolLabel = toolLabel(item),
-        dateText = HistoryFormat.dateTime(item.timestamp, history.currentZone(), locale()),
-        input = item.input,
-        output = item.output,
-        isFavorite = item.isFavorite,
-    )
+    private fun show(item: HistoryItem, previous: HistoryDetailUiState): HistoryDetailUiState {
+        val chat = item as? ChatItem
+        return previous.copy(
+            kind = item.kind,
+            title = item.title,
+            loaded = true,
+            toolLabel = toolLabel(item),
+            dateText = HistoryFormat.dateTime(item.timestamp, history.currentZone(), locale()),
+            input = item.input,
+            output = item.output,
+            messages = chat?.messages.orEmpty().map { HistoryDetailMessage(fromUser = it.role == USER_ROLE, text = it.text) },
+            copyText = chat?.transcript ?: item.output,
+            chatSessionId = chat?.sessionId,
+            isFavorite = item.isFavorite,
+        )
+    }
+
+    private companion object {
+        const val USER_ROLE = "user" // stored roles are lower-case Role names
+    }
 }
 
 class HistoryDetailViewModelFactory(
