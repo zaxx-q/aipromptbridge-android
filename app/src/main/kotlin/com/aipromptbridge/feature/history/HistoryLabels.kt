@@ -10,8 +10,8 @@ import com.aipromptbridge.core.history.TextEditItem
 import com.aipromptbridge.core.tool.ToolId
 
 /*
- * Every user-visible word of the History screens that comes from the data model. Kept in plain Kotlin (no Compose, no
- * Android) so the Compose list and the XML detail screen share them, and so they survive the XML -> Compose migration.
+ * Every user-visible word of the History screens that comes from the data model, plus the confirmations the list and the
+ * detail screen share. Kept in plain Kotlin (no Compose, no Android) so the two screens cannot drift apart.
  */
 
 fun kindLabel(kind: HistoryKind): String = when (kind) {
@@ -48,3 +48,7 @@ fun toolLabel(item: HistoryItem): String = when (item) {
 const val CLEAR_HISTORY_TITLE = "Clear history?"
 const val CLEAR_HISTORY_MESSAGE =
     "This deletes every saved result and every saved chat from this device, favorites included. It cannot be undone."
+
+/** The "Delete this entry?" confirmation, shared by the History list and the detail screen. */
+const val DELETE_ENTRY_TITLE = "Delete this entry?"
+const val DELETE_ENTRY_MESSAGE = "It will be removed from History. This cannot be undone."

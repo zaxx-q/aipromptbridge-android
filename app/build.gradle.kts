@@ -94,8 +94,6 @@ android {
 
     buildFeatures {
         compose = true
-        // ONLY for the one XML screen (feature/history/xml, one package). Remove with it; see docs/DEVELOPMENT.md migration checklist.
-        viewBinding = true
     }
 }
 

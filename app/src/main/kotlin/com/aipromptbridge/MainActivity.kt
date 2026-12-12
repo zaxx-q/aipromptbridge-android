@@ -9,9 +9,9 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aipromptbridge.designsystem.AipbTheme
+import com.aipromptbridge.feature.common.applySystemBarIcons
 import com.aipromptbridge.feature.prompteditor.ActionEditScreen
 import com.aipromptbridge.feature.prompteditor.ActionsScreen
 import com.aipromptbridge.feature.prompteditor.ModifierEditScreen
@@ -50,12 +50,6 @@ class MainActivity : ComponentActivity() {
                 AppRoot(container = container, nav = nav, onExit = { finish() })
             }
         }
-    }
-
-    private fun applySystemBarIcons(dark: Boolean) {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !dark
-        controller.isAppearanceLightNavigationBars = !dark
     }
 }
 

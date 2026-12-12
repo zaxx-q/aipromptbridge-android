@@ -21,9 +21,9 @@ core/   (pure Kotlin/JVM — NO android.* imports)              app/   (Android:
   prompt/    PromptAction/Group/Modifier/Config, PromptComposer,feature/common/    ErrorPanel, clipboard/share helpers
              PromptMerge, PromptCatalog, DefaultPrompts(+Data)  designsystem/ also DismissGuard (guarded bottom sheet)
                                                                 nav/         Screen, Destination, NavViewModel
-  session/   ChatSession (+ChatContext), ChatTranscript,        feature/history/ History list (Compose), detail ViewModel + Parcelable,
+  session/   ChatSession (+ChatContext), ChatTranscript,        feature/history/ History list + detail (Compose), detail ViewModel + Parcelable,
              SessionRepository                                               ChatResumeActivity ("Continue chat" sheet)
-  history/   HistoryItem (sealed), HistoryService/Organizer/    feature/history/xml/ the ONE XML screen (see section 6)
+  history/   HistoryItem (sealed), HistoryService/Organizer/
              Recorder/Repository, retention caps                tools/       AiTool + ToolRegistry
   diff/      WordDiff (LCS word diff for the result view)
   snip/      CropMath (view -> bitmap pixels), SelectionEdit (resize/move handles),
@@ -69,7 +69,7 @@ Unit tests of the ViewModels are in `app/src/test` (they need the `kotlinx-corou
 | **3-Way Prompt Merge (`PromptMerge`)** | Preserves user customizations while allowing app updates to ship improved default prompts. Default actions edited by the user are marked `isDefault = false`. |
 | **History stores text only, with caps** | Results are kept as text (never screenshots) so the file stays small and nothing sensitive is captured by accident. Caps (200 entries, 10,000 characters per text) bound `history.json` to a few MB; favorites are spared first. |
 | **History logic in `:core`, UI thin** | Search, filters, day grouping and retention are pure functions or small classes with an injectable clock and zone, so they are unit tested on the JVM. Screens only draw state from a ViewModel. |
-| **One XML screen, on purpose** | The History detail screen is XML + View Binding to satisfy a course checklist. It is isolated in one package and a few `history_detail_*` resources, with all logic in a ViewModel a Composable can reuse unchanged (section 6). |
+| **The whole UI is Jetpack Compose** | No XML layouts, View Binding, Fragments or Material Components. The only XML left is what Android itself requires: the manifest, the window themes and window background (`themes.xml`, `colors.xml`: window behaviour and the colour shown for a frame before the first Compose draw), `strings.xml` (names the system shows: app name, share-menu label, tile label, notification text), the launcher and tile icons, and the bundled fonts (also used by Compose). Every screen is a stateless `...Content(state, callbacks)` composable fed by a ViewModel; the Activity does only what needs a Context. |
 | **File repositories write only on change** | Every `File*Repository` compares what it would write with what is on disk and skips the write when nothing changed; first-run defaults are written once. Start-up reads and parsing run off the main thread (`AppContainer` warm-up). Tests count writes with counting repositories (`WriteOnChangeTest`). |
 | **Full-screen bitmaps live only as long as the Snip flow** | The captured screenshot is handed over once (`OneShotHandoff`), recycled when the flow ends or is cancelled, and never kept in a ViewModel field that outlives the screen. |
 | **Snip crops are downscaled before encoding** | `SnipImageSizing` (in `:core`, tested) caps the long edge at 1568 px and stops at a PNG budget; `SnipImageEncoder` picks PNG or JPEG. Constants, measurements and caveats: [SNIP_IMAGE_PIPELINE.md](SNIP_IMAGE_PIPELINE.md). The label under the preview states what is really sent. |
@@ -92,7 +92,8 @@ Unit tests of the ViewModels are in `app/src/test` (they need the `kotlinx-corou
 - **Phase 6 (Prompt Editor):** In-app prompt catalog management: action list, reorderable bar order (accessible up/down controls), group assignments, system prompt and task editors.
 - **Phase 7 (Snip & Ask):** MediaProjection foreground service capture, zero-flicker frame grab, interactive touch crop with live dimensions, action sheet with cropped preview, and "Continue in chat" image context passing. Verified on Android 15 (API 35).
 - **Phase 8 (Prompt Modifiers):** Real-time modifiers (Shorter, Formal, Variations, Language) injected dynamically into requests from the sheet tune toggle or dedicated editor.
-- **Phase 9 (History):** Unified history of Text Edit / Snip results and saved chats (section 3a), a Compose list screen, and an XML detail screen (section 6).
+- **Phase 9 (History):** Unified history of Text Edit / Snip results and saved chats (section 3a), a Compose list screen and a Compose detail screen.
+- **Phase 11 (All Compose):** the History detail screen (the last XML + View Binding screen) was rewritten as a Composable (`HistoryDetailScreen.kt` + a Compose `HistoryDetailActivity`) and every XML layout, `history_detail_*` drawable and value file, the manifest theme override and `viewBinding` were removed. `HistoryDetailViewModel` did not change. Written without a build, like Phase 10: compile and open it on a device.
 - **Phase 10 (Hardening, streaming, polish):** write-on-change repositories and an off-main-thread start-up; Snip bitmap lifecycle; downscaling and encoding of crops; profile picker and guarded bottom sheet; streaming for Gemini, OpenAI-compatible and Anthropic with a Settings and a per-profile switch; plain-language error messages; Markdown in Snip; resize/move handles for the crop; ViewModel unit tests. **Written without a device or a Gradle build** (see the unverified lists in [STREAMING.md](STREAMING.md) section 6 and [SNIP_IMAGE_PIPELINE.md](SNIP_IMAGE_PIPELINE.md)); the `:core` code was compiled and tested with a local harness, the Compose code was only reviewed by reading.
 
 ### 3a. History design
@@ -153,43 +154,12 @@ Releases are automated via Conventional Commits and Git tags (patterned after `a
 
 ## 5. Future Work / Stretch Enhancements
 
-Done and therefore removed from this list: interactive selection handles, downscaling large Snip crops, Markdown rendering for Snip, streaming responses.
+Done and therefore removed from this list: interactive selection handles, downscaling large Snip crops, Markdown rendering for Snip, streaming responses, resuming a chat from History, the Compose detail screen.
 
 1. **Check the unverified parts on a device** (the first thing to do): the Signal Glass redesign (see CHANGELOG "Unreleased"), the lists in [STREAMING.md](STREAMING.md) section 6 and [SNIP_IMAGE_PIPELINE.md](SNIP_IMAGE_PIPELINE.md), plus the Compose screens written without a build (profile picker, guarded sheet, streaming blocks, Markdown, crop handles).
 2. **`SnipViewModel` unit tests**: needs Robolectric or an instrumented test, or an abstraction in front of `Bitmap`.
 3. **Monospace Font File** (`designsystem/Type.kt`): Manrope and Inter are bundled as variable fonts in `res/font/`; the monospace face (pixel sizes, model ids) still uses the system monospace. Bundle a mono family such as JetBrains Mono if you want it to match on every device.
 4. **Provider Parameter Updates**: Support newer OpenAI `max_completion_tokens` parameter and Gemini `thinkingConfig`; send `stream_options` for usage in OpenAI streams where the server accepts it; Gemini `CONTINUATION`.
 5. **Biometric Gate** (`data/KeystoreSecretCipher.kt`): Option to enforce biometric authentication (`setUserAuthenticationRequired(true)`) before decrypting stored API keys.
-6. **Resume a chat from History**: History already lists and searches saved chats; opening one shows its first question and latest answer, but there is no way yet to continue the conversation from there.
-7. **Detail screen in Compose**: Replace the XML detail screen with a Composable (section 6).
-8. **Accessibility pass**: a TalkBack walkthrough; streamed text is not announced as it grows, and the crop handles have no non-touch alternative.
-9. **Smaller known gaps**: a stopped or broken answer is not saved to History (only complete ones are); the Chat "request running" guard is lost when the tab is switched; the bottom-sheet state uses the deprecated `rememberModalBottomSheetState` form; dialogs reset on rotation; Snip has no profile picker; `KeyPool.currentName` and `InMemorySettingsRepository` are unused public `:core` API (kept, removing them is an API change).
-
----
-
-## 6. XML screen -> Compose migration checklist
-
-The History detail screen (`HistoryDetailActivity`) is the **only** XML screen. It exists to satisfy a course checklist (XML views, View Binding, Intent + Parcelable between Activities); the rest of the app is Compose. It was built so that removing it is a short, mechanical job.
-
-**Why it is easy to remove.** The Activity only inflates the layout, attaches listeners and draws `HistoryDetailUiState`. All state and logic is in `HistoryDetailViewModel` (`StateFlow<HistoryDetailUiState>` + `effects` + event functions `onFavoriteChanged`, `onCopyClicked`, `onShareClicked`, `onContinueChatClicked`, `onChatClosed`, `onDeleteClicked/Confirmed/Dismissed`). A chat's messages are drawn by inflating `history_detail_message.xml` once per message into `history_detail_messages`.
-
-**Delete (everything XML-related):**
-
-- [ ] The package `app/src/main/kotlin/com/aipromptbridge/feature/history/xml/` (only `HistoryDetailActivity.kt`).
-- [ ] `app/src/main/res/layout/history_detail_activity.xml` and `history_detail_message.xml`.
-- [ ] `app/src/main/res/drawable/history_detail_*.xml` (icons, panel, button backgrounds, favorite selector).
-- [ ] `app/src/main/res/values/history_detail_{attrs,colors,strings,styles,themes}.xml` and `values-night/history_detail_themes.xml`.
-- [ ] The `HistoryDetailActivity` `<activity>` block in `AndroidManifest.xml`.
-- [ ] `viewBinding = true` (and its comment) in `app/build.gradle.kts`.
-
-**Keep (still valid after the migration):** `HistoryDetailArgs` (Parcelable), `HistoryDetailViewModel` with its factory, state and effects, `HistoryLabels.kt`, `ChatResumeActivity` / `ChatResumeSheet` / `ChatResumeViewModel` (Compose already), and everything in `:core`. If the new detail screen is not an Activity of its own (for example a state inside `HistoryActivity`), `HistoryDetailArgs` and the Parcelize plugin in `build.gradle.kts` / `libs.versions.toml` may go too.
-
-**Write:**
-
-- [ ] `feature/history/HistoryDetailScreen.kt`: a stateless `HistoryDetailContent(state: HistoryDetailUiState, onBack, onFavoriteChanged, onCopy, onShare, onDelete, onDeleteConfirmed, onDeleteDismissed)` built from the design system (`AipbTopBar`, `SectionHeader`, `Panel`, `PrimaryButton`, `SecondaryButton`, `ConfirmDialog`, `AipbIcons.Star` / `StarFilled`). Show `ConfirmDialog` while `state.confirmingDelete` is true.
-- [ ] A Compose `HistoryDetailActivity` (same name, in `feature/history/`): `by viewModels { HistoryDetailViewModelFactory(container, HistoryDetailArgs.from(intent)!!) }`, `setContent { AipbAppTheme(container.settingsStore) { ... } }` (this replaces the explicit Light/Dark theme switch the XML Activity does), and a `LaunchedEffect` collecting `viewModel.effects` with the same mapping the XML Activity has in `perform()`: `Copy` -> `copyToClipboard`, `Share` -> `shareText`, `OpenChat` -> launch `ChatResumeActivity.intent(this, sessionId)` with `registerForActivityResult(StartActivityForResult())` and call `viewModel.onChatClosed()` in its callback, `Close` -> `finish()`, `Gone` -> toast + `finish()`. `HistoryDetailContent` also lists `state.messages` (a chat) instead of input / output, and shows a Continue chat button when `state.canContinueChat`.
-- [ ] A manifest entry for it (no theme override needed: the application theme applies).
-- [ ] In `HistoryActivity.openDetail()` change the import from `...history.xml.HistoryDetailActivity` to the new class. It is the only line in the list that knows the detail screen is XML.
-- [ ] Update `docs/PEMETAAN_MATERI.md` (items 5, 6 and 10 no longer have an XML screen) and the CHANGELOG.
-
-**Check:** `./gradlew :app:assembleDebug`, then search for `databinding`, `history_detail_` and `R.layout` (nothing should remain), and open History -> an entry on a device to confirm favorite, copy, share and delete still work.
+6. **Accessibility pass**: a TalkBack walkthrough; streamed text is not announced as it grows, and the crop handles have no non-touch alternative.
+7. **Smaller known gaps**: a stopped or broken answer is not saved to History (only complete ones are); the Chat "request running" guard is lost when the tab is switched; the bottom-sheet state uses the deprecated `rememberModalBottomSheetState` form; dialogs reset on rotation; Snip has no profile picker; `KeyPool.currentName` and `InMemorySettingsRepository` are unused public `:core` API (kept, removing them is an API change).

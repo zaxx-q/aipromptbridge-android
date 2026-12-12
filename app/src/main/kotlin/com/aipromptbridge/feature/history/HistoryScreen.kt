@@ -133,8 +133,8 @@ fun HistoryContent(
     val deleteId = pendingDeleteId
     if (deleteId != null) {
         ConfirmDialog(
-            title = "Delete this entry?",
-            message = "It will be removed from History. This cannot be undone.",
+            title = DELETE_ENTRY_TITLE,
+            message = DELETE_ENTRY_MESSAGE,
             confirmLabel = "Delete",
             onConfirm = {
                 pendingDeleteId = null
@@ -303,8 +303,8 @@ private fun NoMatches(onClearFilters: () -> Unit) {
     }
 }
 
-/** Colour = kind of entry: violet text edits, cyan snips, mint chats (same hues as everywhere else in the app). */
-private fun kindAccent(kind: HistoryKind): AipbAccent = when (kind) {
+/** Colour = kind of entry: violet text edits, cyan snips, mint chats (same hues as everywhere else in the app). Also used by the detail screen. */
+internal fun kindAccent(kind: HistoryKind): AipbAccent = when (kind) {
     HistoryKind.TEXT -> AipbAccent.Violet
     HistoryKind.SNIP -> AipbAccent.Cyan
     HistoryKind.CHAT -> AipbAccent.Mint
@@ -317,7 +317,7 @@ private fun filterAccent(filter: HistoryFilter): AipbAccent? = when (filter) {
     HistoryFilter.CHAT -> AipbAccent.Mint
 }
 
-private fun kindIcon(kind: HistoryKind): ImageVector = when (kind) {
+internal fun kindIcon(kind: HistoryKind): ImageVector = when (kind) {
     HistoryKind.TEXT -> AipbIcons.TextSelection
     HistoryKind.SNIP -> AipbIcons.Snip
     HistoryKind.CHAT -> AipbIcons.Chat

@@ -92,10 +92,10 @@ Every finished Text Edit or Snip & Ask result is saved as **text only** (never a
 - **Search** across titles, questions and answers (a chat is searched through its whole conversation).
 - **Filter** by All, Text, Snip or Chats, or show only your **Favorites**.
 - Entries are **grouped by day** (Today, Yesterday, Earlier) and sorted newest first.
-- Tap an entry to open its **detail screen**: input, output, tool and date, with **Copy**, **Share**, **Delete** and a Favorite checkbox.
+- Tap an entry to open its **detail screen**: input, output, tool and date, with **Copy**, **Share**, **Delete** and a Favorite toggle.
 - History is **on by default**. Turn it off with **Save history** in Settings; **Clear history** deletes every saved result and chat from the device. Saving is capped at 200 results and 10,000 characters per text; the oldest non-favorites go first.
 
-The list is a Compose screen; the detail screen is one deliberate XML + View Binding screen (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), section 6, for how it is isolated and how to migrate it to Compose).
+Both the list and the detail screen are Jetpack Compose, built from the design system.
 
 ---
 
@@ -129,7 +129,7 @@ core/ (Pure Kotlin/JVM)               app/ (Android Compose)
   ├── prompt/   (Catalog, Composer)     ├── feature/snip/     (Tile, SnipActivity, crop)
   ├── keys/     (KeyPool, rotation)     ├── feature/settings/ (Settings, profiles, keys)
   ├── profile/  (Profiles, resolver)    ├── feature/prompteditor/ (Actions, modifiers)
-  ├── history/  (items, search, caps)   ├── feature/history/  (list, detail ViewModel; xml/ = XML screen)
+  ├── history/  (items, search, caps)   ├── feature/history/  (list, detail, resume chat)
   ├── diff/     (WordDiff LCS)          ├── designsystem/     (Theme, tokens, components)
   └── engine/   (AiEngine facade)       └── data/             (Keystore cipher, transport)
 ```

@@ -1,6 +1,7 @@
 package com.aipromptbridge.feature
 
 import androidx.compose.runtime.Composable
+import com.aipromptbridge.core.history.HistoryKind
 import com.aipromptbridge.core.history.HistoryQuery
 import com.aipromptbridge.core.keys.KeyEntry
 import com.aipromptbridge.core.profile.ConnectionProfile
@@ -13,7 +14,11 @@ import com.aipromptbridge.designsystem.AipbTheme
 import com.aipromptbridge.designsystem.ThemePreviews
 import com.aipromptbridge.feature.history.HistoryCallbacks
 import com.aipromptbridge.feature.history.HistoryContent
+import com.aipromptbridge.feature.history.HistoryDetailCallbacks
+import com.aipromptbridge.feature.history.HistoryDetailContent
+import com.aipromptbridge.feature.history.HistoryDetailUiState
 import com.aipromptbridge.feature.history.HistoryListUiState
+import com.aipromptbridge.feature.history.kindLabel
 import com.aipromptbridge.feature.prompteditor.ActionsContent
 import com.aipromptbridge.feature.prompteditor.EditorSnapshot
 import com.aipromptbridge.feature.prompteditor.ModifiersContent
@@ -101,6 +106,37 @@ private fun HistoryEmptyAndOffPreview() = AipbTheme {
         list = HistoryListUiState(loading = false),
         historyEnabled = false,
         callbacks = HistoryCallbacks({}, {}, {}, {}, {}, {}, {}, {}, {}),
+    )
+}
+
+// The detail screen is previewed with empty texts (its layout: header, Favorite, the pinned buttons) for the same reason.
+@ThemePreviews
+@Composable
+private fun HistoryDetailResultPreview() = AipbTheme {
+    HistoryDetailContent(
+        state = HistoryDetailUiState(
+            kind = HistoryKind.TEXT,
+            title = kindLabel(HistoryKind.TEXT),
+            loaded = true,
+            toolLabel = kindLabel(HistoryKind.TEXT),
+        ),
+        callbacks = HistoryDetailCallbacks({}, {}, {}, {}, {}, {}, {}, {}),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun HistoryDetailChatPreview() = AipbTheme {
+    HistoryDetailContent(
+        state = HistoryDetailUiState(
+            kind = HistoryKind.CHAT,
+            title = kindLabel(HistoryKind.CHAT),
+            loaded = true,
+            toolLabel = kindLabel(HistoryKind.CHAT),
+            chatSessionId = 1L,
+            isFavorite = true,
+        ),
+        callbacks = HistoryDetailCallbacks({}, {}, {}, {}, {}, {}, {}, {}),
     )
 }
 

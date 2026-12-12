@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The whole app is Jetpack Compose now: no XML UI is left.** The History entry screen was the last XML + View Binding screen. It is now `HistoryDetailScreen.kt` (a stateless `HistoryDetailContent`, built from the design system: `AipbTopBar`, `IconChip`, `ChoiceChip`, `SectionHeader`, `Panel`, `PrimaryButton`, `SecondaryButton`, `ConfirmDialog`) plus a Compose `HistoryDetailActivity` in `feature/history/` (the XML one in `feature/history/xml/` is gone). `HistoryDetailViewModel` and `HistoryDetailArgs` did not change, so the behaviour is the same: Favorite, Copy, Share, Delete with confirmation, the whole conversation of a chat, **Continue chat**, and the refresh when the chat sheet closes.
+- **Look of the History entry.** It is drawn with the same components as the rest of the app, so it differs a little from the XML version: the Favorite toggle is the amber `ChoiceChip` used for "Favorites" in the list (it fixes the star touching the pill's edge for good, because a chip has no `CheckBox` button), message and Input / Output panels are glass `Panel`s tinted by role, and **one** button is filled: "Continue chat" on a chat, "Copy" on every other entry (a chat used to show two filled buttons). Text in the panels can still be selected with a long press. The entry follows the in-app Light / Dark choice through `AipbTheme`, like the other screens.
+- The status and navigation bar icon colours for a forced Light / Dark choice are set by one shared `Activity.applySystemBarIcons` (`feature/common/SystemBars.kt`) instead of a copy in each Activity.
+- The "Delete this entry?" texts are shared by the list and the detail screen (`HistoryLabels.kt`).
+
+### Removed
+
+- All XML UI: `res/layout/` (both layouts), the 22 `history_detail_*` drawables and the right-to-left copy, `values/history_detail_*` (attrs, colors, strings, styles, themes) and `values-night/history_detail_themes.xml`, the `Theme.Aipb.HistoryDetail` theme and the manifest theme override, `viewBinding = true` in `app/build.gradle.kts`. What remains is only what Android requires: the manifest, the window themes and window background colours, `strings.xml`, the launcher and tile icons, and the fonts (also used by Compose).
+- The "XML screen -> Compose migration checklist" (`docs/DEVELOPMENT.md`, section 6): done.
+- `docs/PEMETAAN_MATERI.md`: the course-checklist items that needed XML (XML views, XML ViewGroup, View Binding, XML listeners) have no code behind them any more and are marked as such. The Activity + Intent + Parcelable items still hold.
+
 ## [1.2.0] - 2026-12-1
 
 ### Added

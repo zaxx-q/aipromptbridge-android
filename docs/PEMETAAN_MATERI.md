@@ -5,7 +5,7 @@ Dokumen ini memetakan setiap poin checklist study club ke **file** dan **kelas/f
 Catatan:
 - Nomor baris sesuai versi kode saat dokumen ini dibuat. Jika file berubah, cari nama kelas/fungsinya.
 - Path relatif terhadap root repositori. Singkatan: `core/` = `core/src/main/kotlin/com/aipromptbridge/core/`, `app/` = `app/src/main/kotlin/com/aipromptbridge/`, `res/` = `app/src/main/res/`.
-- Aplikasi ini tetap Compose. Layar XML hanya **satu** (detail History), sengaja dibuat mudah dihapus (lihat `docs/DEVELOPMENT.md`, bagian 6).
+- Seluruh UI aplikasi sekarang **Jetpack Compose**. Layar XML + View Binding (detail History) sudah dihapus, jadi butir 5, 6, 9 dan 10 di bawah **tidak lagi punya kode pendukung** dan ditandai begitu. Jika slide masih membutuhkan butir XML, ambil dari rilis 1.2.0 (riwayat git), di mana layar itu masih ada.
 
 ---
 
@@ -41,7 +41,7 @@ File utama: `core/history/HistoryItem.kt`
 | `also` | `core/history/HistoryService.kt:79` `repository.add(...).also { refresh() }` | Efek samping (memberi tahu pengamat) tanpa mengubah nilai kembalian. |
 | `run` | `core/storage/FileHistoryRepository.kt:39` `read().run { ... }` | Memakai isi file hasil `read()` sebagai receiver (`nextId`, `records`, `favorites`) dan mengembalikan record baru. |
 | `apply` | `app/feature/history/HistoryDetailArgs.kt:27-28` `Intent(context, target).apply { putExtra(...) }` | Mengonfigurasi objek `Intent` lalu mengembalikannya. |
-| `with` | `app/feature/history/xml/HistoryDetailActivity.kt:71` (`bindListeners`), `:88` (`render`), `:114` (`setFavoriteSilently`) | Mengakses banyak properti `binding` tanpa mengulang `binding.`. |
+| `with` | `app/feature/snip/RegionSelector.kt:112-113`, `:199-200` `with(density) { 24.dp.toPx() }` (di luar fitur History) | Memakai `density` sebagai receiver supaya `dp.toPx()` bisa dipanggil. Pemakaian `with(binding)` di layar XML sudah ikut terhapus. |
 
 ---
 
@@ -64,34 +64,15 @@ Pemakaian lain: `core/history/HistoryService.kt:43-51` (`mapNotNull`, `sortedByD
 
 ---
 
-## 5. UI XML dengan minimal 3 jenis View
+## 5. UI XML dengan minimal 3 jenis View  (tidak berlaku lagi)
 
-Layar: **Detail History**. File: `res/layout/history_detail_activity.xml`.
-
-| View | Baris | Fungsi di layar |
-|---|---|---|
-| `TextView` | `:30`, `:80`, `:86`, `:92`, `:128`, `:145`, `:168`, `:185` | Judul layar, aksi, nama tool, tanggal, label dan isi **Input** / **Output** (bisa dipilih/disalin). |
-| `ImageView` | `:66` | Ubin kaca dengan ikon jenis entri (Text / Snip / Chat, tiap jenis punya warna sendiri), diganti dari kode lewat `iconFor(kind)`. |
-| `CheckBox` | `:100` | **Favorite** (bintang). |
-| `Button` | `:204` Copy, `:216` Share, `:229` Delete | Tiga aksi di bagian bawah. |
-| `ImageButton` | `:22` | Tombol kembali. |
-| `View` (dekoratif) | `:122`, `:136`, `:162`, `:176` | Titik warna dan garis tipis di label bagian *Input* / *Output*; tanpa id, tidak dipakai di kode. |
-
-`EditText` tidak dipakai di layar XML karena memang tidak natural di sana (kolom pencarian ada di layar daftar yang memakai Compose).
+Layar detail History dulu XML (`res/layout/history_detail_activity.xml`: `TextView`, `ImageView`, `CheckBox`, `Button`, `ImageButton`). File itu dan semua resource `history_detail_*` sudah dihapus. Layar yang sama sekarang Compose: `app/feature/history/HistoryDetailScreen.kt` (`HistoryDetailContent`). Padanan di Compose: `Text`, `Icon` (di `IconChip`), `ChoiceChip` (Favorite), `PrimaryButton` / `SecondaryButton` (Copy, Share, Delete, Continue chat), `GlassIconButton` (Kembali, di `AipbTopBar`).
 
 ---
 
-## 6. Minimal 1 ViewGroup XML
+## 6. Minimal 1 ViewGroup XML  (tidak berlaku lagi)
 
-File yang sama: `res/layout/history_detail_activity.xml`
-
-| ViewGroup | Baris | Peran |
-|---|---|---|
-| `LinearLayout` (vertikal, root) | `:7` | Susunan utama: bilah atas, area gulir, bilah aksi. |
-| `LinearLayout` (horizontal) | `:14`, `:60`, `:115`, `:155`, `:198` | Bilah atas; header ikon + teks; dua label bagian (titik warna + judul + garis); baris tiga tombol. |
-| `ScrollView` | `:44` | Isi layar bisa digulir. |
-
-`ConstraintLayout` **sengaja tidak dipakai**: itu library terpisah (`androidx.constraintlayout`) dan keputusan pemilik proyek adalah tidak menambah dependensi runtime baru. `LinearLayout` dan `ScrollView` adalah bagian dari platform Android.
+`LinearLayout` dan `ScrollView` ikut terhapus bersama layout XML-nya. Padanan di Compose: `Column` (susunan utama dan bilah aksi), `Row` (header, baris tiga tombol) dan `LazyColumn` (isi yang bisa digulir) di `HistoryDetailScreen.kt`.
 
 ---
 
@@ -99,11 +80,12 @@ File yang sama: `res/layout/history_detail_activity.xml`
 
 | Perpindahan | Lokasi |
 |---|---|
-| Settings -> **HistoryActivity** (Intent eksplisit) | `app/feature/settings/SettingsScreen.kt:364` `context.startActivity(Intent(context, HistoryActivity::class.java))` |
-| **HistoryActivity** -> **HistoryDetailActivity** (Intent eksplisit + extra) | `app/feature/history/HistoryActivity.kt:53-55` `openDetail` -> `args.toIntent(this, HistoryDetailActivity::class.java)` |
+| Settings -> **HistoryActivity** (Intent eksplisit) | `app/feature/settings/SettingsScreen.kt:446` `context.startActivity(Intent(context, HistoryActivity::class.java))` |
+| **HistoryActivity** -> **HistoryDetailActivity** (Intent eksplisit + extra) | `app/feature/history/HistoryActivity.kt:51-53` `openDetail` -> `args.toIntent(this, HistoryDetailActivity::class.java)` |
+| **HistoryDetailActivity** -> **ChatResumeActivity** (Intent eksplisit + hasil) | `app/feature/history/HistoryDetailActivity.kt` `perform(OpenChat)` -> `chatSheet.launch(ChatResumeActivity.intent(this, sessionId))`; hasilnya diterima oleh `registerForActivityResult(StartActivityForResult())` |
 | Deklarasi Activity | `app/src/main/AndroidManifest.xml:57` (`HistoryActivity`), `:63` (`HistoryDetailActivity`) |
 
-`HistoryActivity` (`app/feature/history/HistoryActivity.kt:21`) menampilkan daftar dengan Compose; `HistoryDetailActivity` (`app/feature/history/xml/HistoryDetailActivity.kt:27`) menampilkan detail dengan XML.
+`HistoryActivity` (`app/feature/history/HistoryActivity.kt:20`) menampilkan daftar dan `HistoryDetailActivity` (`app/feature/history/HistoryDetailActivity.kt:32`) menampilkan detail; keduanya Compose.
 
 ---
 
@@ -122,34 +104,20 @@ Yang dikirim hanya id, jenis, dan judul (cukup untuk menggambar header segera). 
 
 ---
 
-## 9. Listener eksplisit
+## 9. Listener eksplisit  (versi XML tidak berlaku lagi)
 
-File: `app/feature/history/xml/HistoryDetailActivity.kt`
-
-| Listener | Baris |
-|---|---|
-| `historyDetailBack.setOnClickListener { finish() }` | `:72` |
-| `historyDetailFavorite.setOnCheckedChangeListener(onFavoriteToggled)` | `:73` (listener bernama dibuat di `:39-41`) |
-| `historyDetailCopy.setOnClickListener { ... }` | `:74` |
-| `historyDetailShare.setOnClickListener { ... }` | `:75` |
-| `historyDetailDelete.setOnClickListener { ... }` | `:76` |
-| `setOnCheckedChangeListener(null)` lalu dipasang kembali (menghindari "gema" saat status digambar ulang) | `:114-118` |
-| Dialog konfirmasi hapus: `setPositiveButton`, `setNegativeButton`, `setOnCancelListener`, `setOnDismissListener` | `:127-134` |
+`setOnClickListener` / `setOnCheckedChangeListener` / `AlertDialog.Builder` di layar XML sudah terhapus. Padanan di Compose: callback lambda yang dikumpulkan di `HistoryDetailCallbacks` (`HistoryDetailScreen.kt`) dan disambungkan ke ViewModel di `HistoryDetailActivity.kt:55-64` (`viewModel::onCopyClicked`, dst.); dialog hapus adalah `ConfirmDialog` dengan `onConfirm` / `onDismiss`; hasil dari Activity lain diterima lewat `registerForActivityResult` (`HistoryDetailActivity.kt:42`).
 
 ---
 
-## 10. View Binding
+## 10. View Binding  (tidak berlaku lagi)
 
-| Bagian | Lokasi |
-|---|---|
-| Mengaktifkan | `app/build.gradle.kts:89` `viewBinding = true` |
-| Kelas hasil generate dari nama layout | `history_detail_activity.xml` -> `HistoryDetailActivityBinding` |
-| Dipakai | `app/feature/history/xml/HistoryDetailActivity.kt:16` (import), `:36` (`lateinit var binding`), `:51` `HistoryDetailActivityBinding.inflate(layoutInflater)`, lalu `binding.historyDetailTitle`, dst. |
+`viewBinding = true`, `HistoryDetailActivityBinding` dan layout XML-nya sudah dihapus; Compose tidak memakai View Binding.
 
 ---
 
 ## Bonus: arsitektur yang mendukung semuanya
 
 - **Logika di `:core`** (Kotlin murni, bisa diuji di JVM): `core/history/*`, `core/storage/FileHistoryRepository.kt`. Total 92 tes baru, hampir semuanya di `core/src/test/kotlin/com/aipromptbridge/core/history/` (satu lagi di `settings/SettingsTest.kt`).
-- **Activity hanya binding + listener**: semua status dan logika ada di `app/feature/history/HistoryDetailViewModel.kt` (`StateFlow` `state`, `effects`, dan fungsi `onFavoriteChanged`, `onCopyClicked`, `onShareClicked`, `onDeleteClicked/Confirmed/Dismissed`). Karena itu layar XML mudah diganti Compose (checklist: `docs/DEVELOPMENT.md`, bagian 6).
+- **Activity hanya menggambar status dan menjalankan efek**: semua status dan logika ada di `app/feature/history/HistoryDetailViewModel.kt` (`StateFlow` `state`, `effects`, dan fungsi `onFavoriteChanged`, `onCopyClicked`, `onShareClicked`, `onContinueChatClicked`, `onDeleteClicked/Confirmed/Dismissed`). Karena itulah layar XML bisa diganti Compose tanpa mengubah ViewModel sama sekali.
 - **Layar daftar (Compose)**: `app/feature/history/HistoryScreen.kt` (`HistoryContent` `:73`, `SearchField` `:146`, `FilterRow` `:170`, `HistoryRow` `:219`), state di `HistoryListViewModel.kt`.

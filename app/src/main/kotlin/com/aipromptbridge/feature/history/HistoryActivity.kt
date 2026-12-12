@@ -7,11 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aipromptbridge.AipbApp
 import com.aipromptbridge.designsystem.AipbTheme
-import com.aipromptbridge.feature.history.xml.HistoryDetailActivity
+import com.aipromptbridge.feature.common.applySystemBarIcons
 import com.aipromptbridge.feature.settings.resolveDarkTheme
 
 /**
@@ -49,15 +48,8 @@ class HistoryActivity : ComponentActivity() {
         viewModel.reload() // a chat may have been saved while this screen was in the background
     }
 
-    /** The ONE place the list knows the detail screen is XML. Swap the target here when it becomes a Composable. */
     private fun openDetail(row: HistoryRowUi) {
         val args = HistoryDetailArgs(itemId = row.id, kind = row.kind, title = row.title)
         startActivity(args.toIntent(this, HistoryDetailActivity::class.java))
-    }
-
-    private fun applySystemBarIcons(dark: Boolean) {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !dark
-        controller.isAppearanceLightNavigationBars = !dark
     }
 }

@@ -23,9 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /*
- * Everything the History detail screen knows and does lives here, with no view code. The screen today is XML
- * (feature/history/xml); a Composable replacing it collects [HistoryDetailViewModel.state] and
- * [HistoryDetailViewModel.effects] and calls the same event functions, and nothing in this file changes.
+ * Everything the History detail screen knows and does lives here, with no view code: [HistoryDetailActivity] draws
+ * [HistoryDetailViewModel.state] with the Compose screen in HistoryDetailScreen.kt and performs the one-shot
+ * [HistoryDetailViewModel.effects] (clipboard, share sheet, the chat sheet, leaving).
  */
 
 /** One message of a saved chat, as the screen draws it. */

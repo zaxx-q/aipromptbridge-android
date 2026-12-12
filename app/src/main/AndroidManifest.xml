@@ -58,11 +58,10 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- History detail (XML + View Binding), opened from the list with an explicit Intent carrying a Parcelable. -->
+        <!-- History detail (Compose), opened from the list with an explicit Intent carrying a Parcelable. -->
         <activity
-            android:name=".feature.history.xml.HistoryDetailActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Aipb.HistoryDetail" />
+            android:name=".feature.history.HistoryDetailActivity"
+            android:exported="false" />
 
         <!--
           History's "Continue chat": a saved chat in the chat bottom sheet over the History screen (Compose, translucent).

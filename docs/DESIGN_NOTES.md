@@ -30,7 +30,7 @@ The Signal Glass restyle was written in an environment without the Android SDK o
 | Action editor | `feature/prompteditor/ActionEditScreen.kt` (custom icon picker, system prompt) | restyled, not yet compiled |
 | Modifiers editor | `feature/prompteditor/ModifiersScreen.kt` | restyled, not yet compiled |
 | History list | `feature/history/HistoryScreen.kt` | restyled (kind-hued rows, glow empty states), not yet compiled |
-| History detail (XML) | `res/layout/history_detail_activity.xml`, `res/drawable/history_detail_*` | restyled with platform resources only, not yet compiled |
+| History detail | `feature/history/HistoryDetailScreen.kt` (`HistoryDetailContent`) | Compose, built from the design system (was XML until the all-Compose change), not yet compiled |
 
 ## Specific non-standard elements omitted from implementation
 - Fake mock status text ("Region #04", "Buffered", "Selection area: 68% of screen", "Jinja2 Ready", "Engine Ready", "ANDROID 14 IPC BINDER", "Tone Calibration" timestamp).
